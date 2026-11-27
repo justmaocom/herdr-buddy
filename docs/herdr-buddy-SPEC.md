@@ -37,13 +37,19 @@ The MVP has no server, LLM API, account, inventory or currency, and no pet death
 These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`) on 2026-11-27. Installed definitions win if a later host differs. Never edit generated files or shipped mods/layouts.
 
 - **View:** a native `View` subclass in `main.js` with `init(props, cx)`, `render(cx)` and optional `close(cx)`. Imports come only from `gpui-kit`, `gpui-base` and `herdr`. No DOM, CSS or Node runtime. No `setTimeout` or `setInterval`; use `cx.timer.every` and `cx.timer.after`. Never keep a `cx`; each callback gets its own.
-- **Colors and art:** `theme()` for every UI color. `image("mods/herdr-buddy/assets/<pose>.svg")` for the Buddy; `image()` takes SVG and PNG. Pixel art is SVG `<rect>` grids with `shape-rendering="crispEdges"`, so it stays sharp at any panel width; no scaling option for PNG exists.
+- **Colors and art:** `theme()` for every UI color. `image("mods/herdr-buddy/assets/<pose>.svg")` for the Buddy; `image()` takes SVG and PNG. Pixel art is SVG `<rect>` grids with `shape-rendering="crispEdges"`. The host rasterizes an SVG near its intrinsic `width` and `height`, then resamples that bitmap to the drawn size. A Pose therefore keeps `viewBox="0 0 20 20"` but sets `width` and `height` to 320, at least its largest drawn size. At 20 the cat blurred into 5 px ramps; at 320 it stays sharp at 200, 240 and 360 px panels (M0). A missing image path draws an empty box of its size, with no error and no crash, so there is no fallback code. No scaling option for PNG exists.
 - **Motion:** native only. `.loop()` animates `opacity`, `width`, `height`, `left` or `top`; `.frames()` cycles text only; `.spin()` turns an SVG. There is no image sprite-sheet API, and no JS animation loop is allowed.
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
 - **Storage:** one Buddy per app home under `shared("herdr-buddy.state.v1")` ([ADR 0002](adr/0002-version-in-storage-key.md)). `setShared` re-renders every mod in the window, so writes stay rare ([ADR 0001](adr/0001-time-by-derivation-rare-writes.md)). Other mods can read shared data, so store nothing sensitive. Read the latest value right before each mutation, never a cached snapshot. Never write in `render`. Never write while `checking()` is true. Two separate app processes are not a supported sync case: the host is last-write-wins.
 - **Lifetime:** a copy stays alive while its block is in the layout, shown or not, and its timers keep running. The minute timer therefore returns early unless `window()?.visible`; `window()` is null during `herdr-app check`.
-- **Placement:** `mod.json` is `{"place":"right","size":240}`. The first time Herdr sees the folder, it docks one copy into the shown layout; after that, the layout decides. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
-- **Development:** before linking the mod for the first time, run `herdr-app do layout.clone '{"name":"main","as":"buddy-dev"}'` so the first dock lands in a personal layout. Develop in the repo and symlink `mods/herdr-buddy/` to `~/.config/herdr-app/mods/herdr-buddy`.
+- **Placement:** `mod.json` is `{"place":"right","size":240}`. The first time Herdr sees the folder, it docks one copy into the shown layout; after that, the layout decides. In a personal layout (`buddy-dev`, cloned from `main`), the dock is written into that layout's own file as the last child of the root row: full window height, right of the work column. `seen.json` records the folder name. A dock into a shipped layout is untested. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
+- **Development:** before the mod folder first appears under `mods/`, run `herdr-app do layout.clone '{"name":"main","as":"buddy-dev"}'` so the first dock lands in a personal layout. A symlinked mod folder docks but never hot-reloads: Herdr does not see saves made through the link (M0). Develop in the repo and copy it over after each save:
+
+  ```sh
+  rsync -a --delete --exclude jsconfig.json --exclude '*.d.ts' mods/herdr-buddy/ "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/herdr-buddy/"
+  ```
+
+  Each sync reloads `main.js` and the assets in place. Herdr writes `jsconfig.json` and `gpui-kit.d.ts` into a mod folder, including the repo's folder when `herdr-app check` runs on it. `.gitignore` covers both.
 
 ## 4. UX
 
@@ -226,7 +232,7 @@ herdr-app shot /tmp/herdr-buddy.png
 node --test tests/
 ```
 
-`herdr-app check` does not replace GUI testing. Record the app version, OS and test output with each release.
+`herdr-app check` does not replace GUI testing. It still passes when an `on_size_change` handler throws or an image path does not resolve. Record the app version, OS and test output with each release.
 
 ## 11. Development sequence
 
@@ -246,13 +252,16 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 | M3 | [#10](https://github.com/justmaocom/herdr-buddy/issues/10) Agent status | [#9](https://github.com/justmaocom/herdr-buddy/issues/9) |
 | M3 | [#11](https://github.com/justmaocom/herdr-buddy/issues/11) Release v0.1.0 | [#10](https://github.com/justmaocom/herdr-buddy/issues/10) |
 
-#1 and #2 can start in parallel. The M0 host checks in #1:
+#1 and #2 can start in parallel. The M0 host checks in #1 ran on 2026-11-27 against Herdr 0.1.18 on macOS, with the window on a 1× display. §3 holds the resulting rules.
 
-- a save through the symlink hot-reloads (if not, sync with one `rsync` line instead);
-- the first dock lands in `buddy-dev` and is recorded under `layouts/.state/` (no `main-edited` appears);
-- `.loop("top")` looks right;
-- SVG pixel art stays crisp;
-- a missing image path renders nothing and doesn't crash (if so, no fallback code is written).
+| Check | Result |
+|---|---|
+| A save through the symlink hot-reloads | No. The link docks, but saves through it never reload. Sync with `rsync` instead, which reloads code and assets. |
+| The first dock lands in `buddy-dev` | Yes. It is written into `layouts/buddy-dev.json`, not `layouts/.state/`. No other layout file mentions the mod, and `layouts/main.json` kept its size and modification time. |
+| `.loop("top")` bobs | Yes. Twenty screenshots over 4.5 s put the Pose's top edge at 589, 587, 589, 587, 589 px: a 2 px swing with a period near 1.5 s. Screenshots cannot judge smoothness. |
+| SVG pixel art stays crisp | Only with a large intrinsic size. At 20 px, 35% of the Pose's pixels were blends outside its palette. At 320 px, the share was 3.7%, 3.0% and 1.9% for 200, 240 and 360 px panels. See §3, Colors and art. |
+| A missing image path is harmless | Yes. It draws an empty box, with no error in `herdr-app status` and a passing check. |
+| `herdr-app check` passes | Yes, on both the repo folder and the synced folder. |
 
 **M4 (v0.2+), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.
 
@@ -262,8 +271,9 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 - Public guide: https://github.com/herdrdev/herdr-app/blob/master/defaults/AGENTS.md
 - Mod gallery: https://herdr.dev/mods (share by public repo, `RECIPE.md`, `preview.png` and the topic `herdr-mod`)
 
-Still open, to settle at M0 or M2:
+Still open:
 
-- the M0 host checks above;
-- the exact Badge glyphs;
-- the actual panel geometry on the target layout.
+- the exact Badge glyphs (M2);
+- whether 320 px keeps the Pose crisp on a 2× display, where a 360 px panel draws it at 656 physical px (M2);
+- where the first dock lands when the shown layout is a shipped one, as for a new user (#11);
+- whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 ran at zoom 1, where both readings agree.
