@@ -1,4 +1,4 @@
-import { ACTIONS, AWAY_CAP_MS, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
+import { ACTIONS, AWAY_CAP_MS, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
 import { levelOf } from "./model.js";
 
 const NEEDS = ["fullness", "happiness", "energy"];
@@ -59,4 +59,18 @@ export function applyAction(state, action, now) {
   const next = { ...buddy, xp: buddy.xp + earned, lastActionAt: { ...buddy.lastActionAt, [action]: now } };
   for (const [need, delta] of Object.entries(effect)) next[need] = clamp(buddy[need] + delta);
   return accept(next, action, levelOf(next.xp) > levelOf(buddy.xp));
+}
+
+export function deriveMood(state, reaction, agentStatus) {
+  const { buddy } = state;
+  const sync = state.settings.agentSync;
+  if (buddy.sleeping) return { mood: "asleep", pose: "sleep", badge: "sleep" };
+  if (reaction) return { mood: "reacting", pose: "happy", badge: reaction };
+  if (buddy.fullness <= LOW_NEED) return { mood: "hungry", pose: "sad", badge: "fullness" };
+  if (buddy.energy <= LOW_NEED) return { mood: "tired", pose: "sad", badge: "energy" };
+  if (buddy.happiness <= LOW_NEED) return { mood: "sad", pose: "sad", badge: "happiness" };
+  if (sync && agentStatus === "blocked") return { mood: "curious", pose: "idle", badge: "blocked" };
+  if (sync && agentStatus === "done") return { mood: "celebrating", pose: "happy", badge: "done" };
+  if (sync && agentStatus === "working") return { mood: "busy", pose: "idle", badge: "working" };
+  return { mood: "content", pose: "idle", badge: null };
 }

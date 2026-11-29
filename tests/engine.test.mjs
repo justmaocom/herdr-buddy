@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceTime, applyAction, needsChanged, setFreezeTime, tick } from "../mods/herdr-buddy/lib/engine.js";
+import { advanceTime, applyAction, deriveMood, needsChanged, setFreezeTime, tick } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState } from "../mods/herdr-buddy/lib/model.js";
 
 const NOW = 1_700_000_000_000;
@@ -237,4 +237,58 @@ test("cooldowns are per action", () => {
   const out = applyAction(stateWith({ lastActionAt: { pet: NOW } }), "feed", NOW + SEC);
   assert.equal(out.accepted, true);
   assert.deepEqual(out.state.buddy.lastActionAt, { pet: NOW, feed: NOW + SEC });
+});
+
+// Spec §5 Mood table, highest first: [mood, pose, badge, { buddy, reaction, agentStatus }].
+const MOODS = [
+  ["asleep", "sleep", "sleep", { buddy: { sleeping: true } }],
+  ["reacting", "happy", "pet", { reaction: "pet" }],
+  ["hungry", "sad", "fullness", { buddy: { fullness: 20 } }],
+  ["tired", "sad", "energy", { buddy: { energy: 20 } }],
+  ["sad", "sad", "happiness", { buddy: { happiness: 20 } }],
+  ["curious", "idle", "blocked", { agentStatus: "blocked" }],
+  ["celebrating", "happy", "done", { agentStatus: "done" }],
+  ["busy", "idle", "working", { agentStatus: "working" }],
+  ["content", "idle", null, {}],
+];
+
+const moodOf = ({ buddy, reaction = null, agentStatus = "none" }, settings) =>
+  deriveMood(stateWith(buddy, settings), reaction, agentStatus);
+
+test("each Mood row alone gives its Mood, Pose and Badge", () => {
+  for (const [mood, pose, badge, trigger] of MOODS) assert.deepEqual(moodOf(trigger), { mood, pose, badge }, mood);
+});
+
+test("when two rows apply, the higher one wins", () => {
+  for (let i = 0; i < MOODS.length; i++) {
+    for (let j = i + 1; j < MOODS.length; j++) {
+      const [mood, pose, badge, a] = MOODS[i];
+      const b = MOODS[j][3];
+      if (a.agentStatus && b.agentStatus) continue;
+      const merged = { ...b, ...a, buddy: { ...b.buddy, ...a.buddy } };
+      assert.deepEqual(moodOf(merged), { mood, pose, badge }, `${mood} over ${MOODS[j][0]}`);
+    }
+  }
+});
+
+test("a Need is low at exactly 20 and not at 20.4, unrounded", () => {
+  for (const [need, mood] of [["fullness", "hungry"], ["energy", "tired"], ["happiness", "sad"]]) {
+    assert.equal(moodOf({ buddy: { [need]: 20 } }).mood, mood, `${need} 20`);
+    assert.equal(moodOf({ buddy: { [need]: 20.4 } }).mood, "content", `${need} 20.4`);
+  }
+});
+
+test("agent statuses drive Moods only while agent sync is on", () => {
+  const STATUSES = [["blocked", "curious"], ["done", "celebrating"], ["working", "busy"], ["idle", "content"], ["none", "content"]];
+  for (const [agentStatus, mood] of STATUSES) {
+    assert.equal(moodOf({ agentStatus }).mood, mood, `sync on, ${agentStatus}`);
+    assert.equal(moodOf({ agentStatus }, { agentSync: false }).mood, "content", `sync off, ${agentStatus}`);
+  }
+  assert.equal(moodOf({ buddy: { energy: 5 }, agentStatus: "blocked" }, { agentSync: false }).mood, "tired");
+});
+
+test("a Reaction shows as its Badge on the happy Pose", () => {
+  for (const reaction of ["pet", "feed", "play"]) {
+    assert.deepEqual(moodOf({ reaction }), { mood: "reacting", pose: "happy", badge: reaction }, reaction);
+  }
 });
