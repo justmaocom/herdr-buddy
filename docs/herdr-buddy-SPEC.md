@@ -188,7 +188,7 @@ herdr-buddy/
     main.js                   # View, shared read/write, timers, agent status line
     lib/
       model.js                # createInitialState, normalizeState, validateName, levelOf
-      engine.js               # advanceTime, applyAction, needsChanged, deriveMood
+      engine.js               # advanceTime, tick, setFreezeTime, applyAction, needsChanged, deriveMood
       constants.js            # balance values
       strings.js              # English UI text
     assets/                   # idle.svg, happy.svg, sleep.svg, sad.svg (+ badge glyphs)
@@ -198,8 +198,9 @@ herdr-buddy/
 ```
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
-- Every pure function takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
+- Every pure function takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
 - `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input.
+- `tick` returns the state to write, or `null` when the minute timer should write nothing.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
 
 ## 9. Security and performance
