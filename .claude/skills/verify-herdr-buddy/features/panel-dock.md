@@ -4,7 +4,7 @@ The Buddy lives in a panel docked on the right of the window, full height, right
 
 ## Sub-features
 
-- `dock-shown` the panel shows the Pose and its button at the default 240 px.
+- `dock-shown` the panel shows the Pose and its buttons at the default 240 px.
 - `dock-resize` the Pose scales with the panel at 200, 240 and 360 px.
 - `dock-hide-show` hiding the panel removes it; showing it brings back the same Pose.
 
@@ -20,7 +20,7 @@ Preconditions:
 
 - The baseline in [`README.md`](./README.md) holds, and Doctor's `panel.px` is recorded.
 
-- **Shown.** Set the default width first: run `herdr-app do layout.resize --id "$ID" --px 240`. Restore puts back Doctor's width at the end. Then run `herdr-app shot "$TMPSHOT/shown.png" >/dev/null && .claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/shown.png" "$RUN/dock-shown.png" 240 | tee "$RUN/dock-shown.json"`. `pose` is non-null with `width` within 1 of `0.9 × (240 − 32)` = 187.2 and `height` within 1 of 197.6. The crop shows the cat above a `Stop bob` (or `Bob`) button.
+- **Shown.** Set the default width first: run `herdr-app do layout.resize --id "$ID" --px 240`. Restore puts back Doctor's width at the end. Then run `herdr-app shot "$TMPSHOT/shown.png" >/dev/null && .claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/shown.png" "$RUN/dock-shown.png" 240 | tee "$RUN/dock-shown.json"`. `pose` is non-null with `width` within 1 of `0.9 × (240 − 32)` = 187.2 and `height` within 1 of 197.6. The crop shows the cat above the Pet, Feed, Play and Sleep (or Wake) buttons and a `Stop bob` (or `Bob`) button.
 - **Resize to 200.** Run `herdr-app do layout.resize --id "$ID" --px 200`, then shoot and crop with panel px `200` into `dock-200.png`/`.json`. `pose.width` is within 1 of 151.2 and `pose.height` within 1 of 159.6.
 - **Resize to 360.** Run `herdr-app do layout.resize --id "$ID" --px 360`, then shoot and crop with panel px `360` into `dock-360.png`/`.json`. `pose.width` is within 1 of 295.2 and `pose.height` within 1 of 311.6. The crop's Pose edges are sharp, not blended ramps.
 - **Hide.** Run `herdr-app do layout.hide --id "$ID"`, then shoot and run `.claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/hidden.png" "$TMPSHOT/hidden-crop.png" 360 | tee "$RUN/dock-hidden.json"`. `pose` is `null` and `doctor.mjs` reports `hidden: true` (and exits 1 for it). Keep only the JSON: with the panel hidden, the crop shows the person's terminal.

@@ -11,8 +11,8 @@ herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layou
 
 - There is one Herdr window, the one this session and the person work in. Isolation is untested: herdr-core's config lives outside the app home, so a second `HERDR_APP_HOME` would likely share the person's terminals. Treat the window as shared. Never launch bare `herdr-app`, and never quit, close, restart or signal the app or `hc`.
 - One installed copy at `~/.config/herdr-app/mods/herdr-buddy` serves every checkout. Runs are not parallel-safe across worktrees or agents: whoever synced last owns the panel. Doctor catches a copy that is not yours.
-- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the `Bob`/`Stop bob` button) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
-- Once persistence lands (spec issue #6), the panel reads and writes the person's real Buddy in `shared("herdr-buddy.state.v1")`. Before then nothing here touches stored state.
+- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons and the `Bob`/`Stop bob` button) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
+- The panel reads and writes the person's real Buddy in `shared("herdr-buddy.state.v1")`, saved in `shared.json`. Read that key as evidence; never write or reset it. A sync reloads the panel, and the reload writes the key once if it was absent or malformed.
 
 ## Launch
 
@@ -88,7 +88,7 @@ rm -rf "$TMPSHOT"
 .claude/skills/verify-herdr-buddy/doctor.mjs   # must match the first run's panel
 ```
 
-Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrites it. If you edited a file in the repo only to test a reload, revert it and run the Launch rsync again. Run Cleanup after a failed attempt too. Never touch other layouts, `settings.json` or `shared.json`, and never quit the app.
+Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrites it. If you edited a file in the repo only to test a reload, revert it and run the Launch rsync again. Run Cleanup after a failed attempt too. Never edit other layouts, `settings.json` or `shared.json`, and never quit the app.
 
 ## Helpers
 

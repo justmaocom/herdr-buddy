@@ -195,6 +195,7 @@ herdr-buddy/
   tests/
     engine.test.mjs
     model.test.mjs
+    main.test.mjs             # main.js against a fake host: writes counted per spec §3, §7
 ```
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
