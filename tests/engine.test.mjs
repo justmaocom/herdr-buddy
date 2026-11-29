@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceTime, needsChanged, setFreezeTime, tick } from "../mods/herdr-buddy/lib/engine.js";
+import { advanceTime, applyAction, needsChanged, setFreezeTime, tick } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState } from "../mods/herdr-buddy/lib/model.js";
 
 const NOW = 1_700_000_000_000;
@@ -122,4 +122,119 @@ test("advancing twice to the same now equals advancing once", () => {
 test("needsChanged compares rounded Needs only", () => {
   assert.equal(needsChanged(stateWith({ energy: 79.6 }), stateWith({ energy: 80.4 })), false);
   assert.equal(needsChanged(stateWith({ energy: 79.4 }), stateWith({ energy: 79.6 })), true);
+});
+
+const REJECTED = [
+  ["Pet while asleep", { sleeping: true }, "pet", NOW, { code: "asleep" }],
+  ["Feed while asleep", { sleeping: true }, "feed", NOW, { code: "asleep" }],
+  ["Play while asleep", { sleeping: true }, "play", NOW, { code: "asleep" }],
+  ["Feed above 95, unrounded", { fullness: 95.4 }, "feed", NOW, { code: "full" }],
+  ["Play below 10, unrounded", { energy: 9.6 }, "play", NOW, { code: "tooTired" }],
+  ["Play at 10.2 after 1 h awake (9.2)", { energy: 10.2 }, "play", NOW + HOUR, { code: "tooTired" }],
+  ["Pet 4999 ms into its cooldown", { lastActionAt: { pet: NOW } }, "pet", NOW + 4999, { code: "cooldown", secondsLeft: 1 }],
+  ["Feed with 12 s left", { lastActionAt: { feed: NOW } }, "feed", NOW + 18 * SEC, { code: "cooldown", secondsLeft: 12 }],
+  ["Play the same ms it was played", { lastActionAt: { play: NOW } }, "play", NOW, { code: "cooldown", secondsLeft: 60 }],
+  ["Sleep while asleep", { sleeping: true }, "sleep", NOW, { code: "alreadyAsleep" }],
+  ["Wake while awake", {}, "wake", NOW, { code: "alreadyAwake" }],
+  ["Feed asleep and full", { sleeping: true, fullness: 100 }, "feed", NOW, { code: "asleep" }],
+  ["Pet asleep and on cooldown", { sleeping: true, lastActionAt: { pet: NOW } }, "pet", NOW + SEC, { code: "asleep" }],
+  ["Feed full and on cooldown", { fullness: 100, lastActionAt: { feed: NOW } }, "feed", NOW + SEC, { code: "full" }],
+  ["Play tired and on cooldown", { energy: 5, lastActionAt: { play: NOW } }, "play", NOW + SEC, { code: "tooTired" }],
+];
+
+test("a rejected care action returns the input state and its reason", () => {
+  for (const [label, buddy, action, now, reason] of REJECTED) {
+    const input = stateWith(buddy);
+    const out = applyAction(input, action, now);
+    assert.equal(out.state, input, label);
+    assert.deepEqual(out, { state: input, accepted: false, reason, reaction: null, leveledUp: false }, label);
+  }
+});
+
+const ACCEPTED = [
+  ["Pet", {}, "pet", { happiness: 85, xp: 2, lastActionAt: { pet: NOW } }, "pet"],
+  ["Pet at 98 clamps to 100 and earns XP", { happiness: 98 }, "pet", { happiness: 100, xp: 2, lastActionAt: { pet: NOW } }, "pet"],
+  ["Pet at 99.4 (shown 99) earns XP", { happiness: 99.4 }, "pet", { happiness: 100, xp: 2, lastActionAt: { pet: NOW } }, "pet"],
+  ["Pet at 99.6 (shown 100) earns no XP", { happiness: 99.6 }, "pet", { happiness: 100, lastActionAt: { pet: NOW } }, "pet"],
+  ["Pet at 100 earns no XP", { happiness: 100 }, "pet", { lastActionAt: { pet: NOW } }, "pet"],
+  ["Feed at 95 clamps to 100", { fullness: 95 }, "feed", { fullness: 100, xp: 3, lastActionAt: { feed: NOW } }, "feed"],
+  ["Play at energy 10 and happiness 95", { energy: 10, happiness: 95 }, "play", { happiness: 100, energy: 0, xp: 5, lastActionAt: { play: NOW } }, "play"],
+  ["Sleep", {}, "sleep", { sleeping: true }, null],
+  ["Wake", { sleeping: true }, "wake", { sleeping: false }, null],
+];
+
+test("an accepted care action applies only its effect, XP, cooldown and Reaction", () => {
+  for (const [label, buddy, action, change, reaction] of ACCEPTED) {
+    const input = stateWith(buddy);
+    const expected = { ...input, buddy: { ...input.buddy, ...change } };
+    assert.deepEqual(applyAction(input, action, NOW), { state: expected, accepted: true, reason: null, reaction, leveledUp: false }, label);
+  }
+});
+
+test("Level up is reported only when Pet crosses a threshold", () => {
+  for (const [xp, after, leveledUp] of [[97, 99, false], [98, 100, true], [99, 101, true], [100, 102, false]]) {
+    const out = applyAction(stateWith({ xp }), "pet", NOW);
+    assert.deepEqual([out.state.buddy.xp, out.leveledUp], [after, leveledUp], `xp ${xp}`);
+  }
+});
+
+test("conditions read the Needs after time advances", () => {
+  const out = applyAction(stateWith({ fullness: 96 }), "feed", NOW + HOUR);
+  assert.equal(out.accepted, true);
+  assert.equal(out.state.buddy.fullness, 100);
+});
+
+test("the Pet XP gate reads the advanced happiness", () => {
+  assert.equal(applyAction(stateWith({ happiness: 100 }), "pet", NOW + 22 * MIN).state.buddy.xp, 0);
+  assert.equal(applyAction(stateWith({ happiness: 100 }), "pet", NOW + 23 * MIN).state.buddy.xp, 2);
+});
+
+test("Sleep and Wake advance time with the old sleep state", () => {
+  const slept = applyAction(stateWith(), "sleep", NOW + HOUR).state;
+  assert.deepEqual(needsOf(slept), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.equal(slept.buddy.sleeping, true);
+
+  const woke = applyAction(stateWith({ sleeping: true, energy: 20 }), "wake", NOW + HOUR).state;
+  assert.equal(woke.buddy.energy, 50);
+  assert.equal(woke.buddy.sleeping, false);
+});
+
+test("every accepted care action anchors time to now, dropping the partial minute", () => {
+  for (const [action, buddy] of [["pet", {}], ["feed", {}], ["play", {}], ["sleep", {}], ["wake", { sleeping: true }]]) {
+    assert.equal(applyAction(stateWith(buddy), action, NOW + 90 * SEC).state.buddy.lastUpdatedAt, NOW + 90 * SEC, action);
+  }
+});
+
+test("each cooldown ends at exactly its length", () => {
+  for (const [action, ms] of [["pet", 5 * SEC], ["feed", 30 * SEC], ["play", 60 * SEC]]) {
+    const out = applyAction(stateWith({ lastActionAt: { [action]: NOW } }), action, NOW + ms);
+    assert.equal(out.accepted, true, action);
+    assert.equal(out.state.buddy.lastActionAt[action], NOW + ms, action);
+  }
+});
+
+test("a lastActionAt in the future counts as no cooldown and is overwritten", () => {
+  const out = applyAction(stateWith({ lastActionAt: { pet: NOW + HOUR } }), "pet", NOW);
+  assert.equal(out.accepted, true);
+  assert.deepEqual(out.state.buddy.lastActionAt, { pet: NOW });
+});
+
+test("with time frozen, an action changes the Needs only by its effect and anchors to now", () => {
+  const out = applyAction(stateWith({}, { freezeTime: true }), "pet", NOW + 3 * HOUR);
+  assert.equal(out.accepted, true);
+  assert.deepEqual(needsOf(out.state), { fullness: 80, happiness: 85, energy: 80 });
+  assert.equal(out.state.buddy.lastUpdatedAt, NOW + 3 * HOUR);
+});
+
+test("repeated Pets within one cooldown grant a single reward", () => {
+  let state = stateWith();
+  for (const t of [0, 2 * SEC, 4 * SEC]) state = deepFreeze(applyAction(state, "pet", NOW + t).state);
+  assert.equal(state.buddy.xp, 2);
+  assert.equal(state.buddy.happiness, 85);
+});
+
+test("cooldowns are per action", () => {
+  const out = applyAction(stateWith({ lastActionAt: { pet: NOW } }), "feed", NOW + SEC);
+  assert.equal(out.accepted, true);
+  assert.deepEqual(out.state.buddy.lastActionAt, { pet: NOW, feed: NOW + SEC });
 });

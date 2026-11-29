@@ -1,4 +1,5 @@
-import { AWAY_CAP_MS, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
+import { ACTIONS, AWAY_CAP_MS, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
+import { levelOf } from "./model.js";
 
 const NEEDS = ["fullness", "happiness", "energy"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
@@ -27,4 +28,35 @@ export function tick(state, now) {
 export function setFreezeTime(state, on, now) {
   const next = advanceTime(state, now);
   return { ...next, buddy: { ...next.buddy, lastUpdatedAt: now }, settings: { ...next.settings, freezeTime: on } };
+}
+
+export function applyAction(state, action, now) {
+  const advanced = advanceTime(state, now);
+  const { buddy } = advanced;
+  const reject = (code, extra) => ({ state, accepted: false, reason: { code, ...extra }, reaction: null, leveledUp: false });
+  const accept = (next, reaction, leveledUp) => ({
+    state: { ...advanced, buddy: { ...next, lastUpdatedAt: now } },
+    accepted: true,
+    reason: null,
+    reaction,
+    leveledUp,
+  });
+
+  if (action === "sleep" || action === "wake") {
+    const sleeping = action === "sleep";
+    if (buddy.sleeping === sleeping) return reject(sleeping ? "alreadyAsleep" : "alreadyAwake");
+    return accept({ ...buddy, sleeping }, null, false);
+  }
+
+  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, minEnergy = NEED_MIN } = ACTIONS[action];
+  if (buddy.sleeping) return reject("asleep");
+  if (buddy.fullness > maxFullness) return reject("full");
+  if (buddy.energy < minEnergy) return reject("tooTired");
+  const elapsed = now - (buddy.lastActionAt[action] ?? -Infinity);
+  if (elapsed >= 0 && elapsed < cooldownMs) return reject("cooldown", { secondsLeft: Math.ceil((cooldownMs - elapsed) / 1000) });
+
+  const earned = action === "pet" && Math.round(buddy.happiness) >= NEED_MAX ? 0 : xp;
+  const next = { ...buddy, xp: buddy.xp + earned, lastActionAt: { ...buddy.lastActionAt, [action]: now } };
+  for (const [need, delta] of Object.entries(effect)) next[need] = clamp(buddy[need] + delta);
+  return accept(next, action, levelOf(next.xp) > levelOf(buddy.xp));
 }
