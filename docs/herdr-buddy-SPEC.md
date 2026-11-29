@@ -187,7 +187,7 @@ herdr-buddy/
     mod.json
     main.js                   # View, shared read/write, timers, agent status line
     lib/
-      model.js                # createInitialState, normalizeState, validateName
+      model.js                # createInitialState, normalizeState, validateName, levelOf
       engine.js               # advanceTime, applyAction, needsChanged, deriveMood
       constants.js            # balance values
       strings.js              # English UI text
