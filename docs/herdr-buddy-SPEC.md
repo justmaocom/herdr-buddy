@@ -199,7 +199,7 @@ herdr-buddy/
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
 - Every pure function takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
-- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input.
+- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }` with code `asleep`, `full`, `tooTired`, `cooldown`, `alreadyAwake` or `alreadyAsleep`, and the cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed or Play and `null` otherwise.
 - `tick` returns the state to write, or `null` when the minute timer should write nothing.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
 
