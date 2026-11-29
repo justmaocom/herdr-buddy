@@ -197,7 +197,7 @@ herdr-buddy/
     model.test.mjs
 ```
 
-- `lib/` never imports `herdr`, so `node --test tests/` runs it as is, with no `package.json`.
+- `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
 - Every pure function takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
 - `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
@@ -229,7 +229,7 @@ APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 herdr-app check "$APP_HOME/mods/herdr-buddy"
 herdr-app status
 herdr-app shot /tmp/herdr-buddy.png
-node --test tests/
+node --test
 ```
 
 `herdr-app check` does not replace GUI testing. It still passes when an `on_size_change` handler throws or an image path does not resolve. Record the app version, OS and test output with each release.
