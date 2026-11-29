@@ -7,13 +7,14 @@ This directory is the maintained source for verifying what a person sees and doe
 - Herdr is open and `herdr-app status` answers. Never open, quit or restart it.
 - This checkout is synced with the Launch rsync and `herdr-app check` passes.
 - `doctor.mjs` exits 0: layout `buddy-dev`, zoom 1, no errors or overlays, the Buddy block shown, installed copy equal to this checkout.
-- `$RUN` and `$TMPSHOT` exist as set up in Evidence, and `$ID` holds Doctor's `panel.id`.
+- `$RUN` and `$TMPSHOT` exist as set up at the start of Launch, and `$ID` holds Doctor's `panel.id`.
 
 ## Driving conventions
 
 - Start every recipe from the baseline. Restore what Doctor recorded before moving to the next recipe.
 - Treat every command as literal. Use the block id from Doctor, never one copied from an older run.
 - Shoot with `herdr-app shot "$TMPSHOT/<step>.png"`, then crop with `panel.mjs` into `$RUN`. Keep the crop and its JSON; full shots never leave `$TMPSHOT`.
+- Before every crop, set the panel to the width you pass to `panel.mjs` with `layout.resize`. Never assume the person's width: a crop wider than the panel keeps part of their terminal in `$RUN`.
 - No clicks: nothing in this harness can press a button inside the panel.
 
 ## Proof and skip reporting
