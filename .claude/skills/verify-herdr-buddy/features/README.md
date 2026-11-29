@@ -32,15 +32,15 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 - [Docked panel](./panel-dock.md) covers the panel showing the Pose, resizing it across 200–360 px, and hiding and reopening it.
 - [Pose motion](./pose-motion.md) covers the 2 px bob loop and the `Bob`/`Stop bob` toggle.
+- [Persistence](./persistence.md) covers the stored Buddy: its first write, a hot reload, a layout switch, a restart, the minute tick and care-action writes.
 
 ## Not mapped yet
 
 These spec features (`docs/herdr-buddy-SPEC.md` §2) are not built yet. Add a file for each when it lands, and update this list.
 
-- F03 Care actions (Pet, Feed, Play, Sleep/Wake, click the Buddy to Pet) and the message line. All click-driven.
+- F03 Care actions as the person sees them: click the Buddy to Pet, the message line and the Reactions. The bare Pet, Feed, Play and Sleep/Wake buttons exist, and their writes are in Persistence. All click-driven.
 - F04 Needs bars, XP and Level.
 - F05 the other three Poses, the Badge and the Reduced motion setting.
-- F06 persistence through restart, hot reload and a layout switch. A restart is the person's call, never the agent's.
 - F07 the Agent status line.
 - F08 the settings view (rename, toggles, two-step Reset). Click-driven.
 - Light and dark themes (T08): no journey yet. `app.theme` sets only one appearance's theme, and changing the shown appearance means editing the person's `settings.json`. Unverified.
