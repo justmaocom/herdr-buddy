@@ -8,6 +8,8 @@ import {
   ACTION_LABELS,
   CANCEL,
   CONFIRM_RESET,
+  DISCARD_NAME,
+  DISCARD_NAME_GLYPH,
   DONE,
   MOOD_LABELS,
   NAME_LABEL,
@@ -17,6 +19,8 @@ import {
   REACTIONS,
   REJECTIONS,
   RESET,
+  SAVE_NAME,
+  SAVE_NAME_GLYPH,
   SETTINGS_GLYPH,
   SETTINGS_TITLE,
   SETTING_LABELS,
@@ -70,6 +74,9 @@ const button = (t, id, label, onClick) =>
     .hover((s) => s.bg(t.hover))
     .on_click(onClick)
     .child(label);
+
+const iconButton = (t, id, glyph, text, onClick) =>
+  button(t, id, glyph, onClick).px(8).tooltip(text).accessibility_label(text);
 
 const bar = (t, key, value) =>
   v_flex()
@@ -152,6 +159,13 @@ export default class Buddy extends View {
       this.nameInput.blur();
     }
     this.nameNote = result.ok ? NAME_SAVED : NAME_REJECTIONS[result.reason];
+    cx.notify();
+  }
+
+  cancelRename(cx) {
+    this.nameInput.set_value(load(Date.now()).buddy.name);
+    this.nameNote = null;
+    this.nameInput.blur();
     cx.notify();
   }
 
@@ -260,16 +274,25 @@ export default class Buddy extends View {
         .gap(4)
         .child(div().text_color(t.muted).child(NAME_LABEL))
         .child(
-          Input.new(this.nameInput)
+          h_flex()
             .w_full()
-            .h(32)
-            .px(8)
+            .gap(4)
             .items_center()
-            .rounded(6)
-            .border(1)
-            .border_color(t.border)
-            .bg(t.background)
-            .text_color(t.foreground),
+            .child(
+              Input.new(this.nameInput)
+                .flex_1()
+                .min_w(0)
+                .h(32)
+                .px(8)
+                .items_center()
+                .rounded(6)
+                .border(1)
+                .border_color(t.border)
+                .bg(t.background)
+                .text_color(t.foreground),
+            )
+            .child(iconButton(t, "save-name", SAVE_NAME_GLYPH, SAVE_NAME, (_e, cx) => this.rename(cx)))
+            .child(iconButton(t, "cancel-name", DISCARD_NAME_GLYPH, DISCARD_NAME, (_e, cx) => this.cancelRename(cx))),
         )
         .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).child(this.nameNote ?? "")),
       ...Object.keys(SETTING_LABELS).map((key) =>

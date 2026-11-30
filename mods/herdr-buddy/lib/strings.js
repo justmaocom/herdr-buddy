@@ -41,6 +41,10 @@ export const xpText = (level, xp) => `Lv ${level} · ${xp} XP`;
 
 export const NAME_LABEL = "Name";
 export const NAME_SAVED = "Name saved";
+export const SAVE_NAME_GLYPH = "✓";
+export const SAVE_NAME = "Save name";
+export const DISCARD_NAME_GLYPH = "✕";
+export const DISCARD_NAME = "Discard changes";
 export const NAME_REJECTIONS = {
   empty: "Enter a name",
   control: "No control characters",

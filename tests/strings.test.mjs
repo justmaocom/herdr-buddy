@@ -66,6 +66,10 @@ test("the settings view reads as the spec names it", () => {
   assert.equal(strings.SETTINGS_TITLE, "Settings");
   assert.equal(strings.NAME_LABEL, "Name");
   assert.equal(strings.NAME_SAVED, "Name saved");
+  assert.deepEqual(
+    [strings.SAVE_NAME_GLYPH, strings.SAVE_NAME, strings.DISCARD_NAME_GLYPH, strings.DISCARD_NAME],
+    ["✓", "Save name", "✕", "Discard changes"],
+  );
   assert.deepEqual(strings.SETTING_LABELS, {
     agentSync: "Agent sync",
     freezeTime: "Freeze time",

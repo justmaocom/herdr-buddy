@@ -146,7 +146,7 @@ const stage = (tree) => {
 // The line under the name field, or null while it is empty.
 const nameNote = (tree) => {
   const all = texts(tree);
-  const next = all[all.indexOf("Name") + 1];
+  const next = all[all.indexOf("✕") + 1];
   return next === "Agent sync" ? null : next;
 };
 
@@ -441,7 +441,7 @@ test("the Pose bobs 2 px, slower asleep, and not at all with reduced motion", ()
 
 const SETTINGS_VIEW = [
   "Settings", "⚙",
-  "Name",
+  "Name", "✓", "✕",
   "Agent sync", "On", "Freeze time", "Off", "Reduced motion", "Off",
   "Reset", "Done",
 ];
@@ -496,6 +496,46 @@ test("a rejected name shows why and writes nothing, and typing clears the reason
   }
   assert.equal(host.writes.length, 0);
   assert.equal(p.field().blurs, 0);
+});
+
+test("clicking ✓ is Enter: same store, note and blur, for an accepted and a rejected name", () => {
+  const outcome = (submit) => {
+    reset();
+    const p = open();
+    p.click("settings");
+    host.writes = [];
+    const notes = [];
+    for (const typed of ["   ", "  Kuro  "]) {
+      p.type(typed);
+      submit(p);
+      notes.push(nameNote(p.render()));
+    }
+    return { writes: host.writes, store: host.store[KEY], notes, blurs: p.field().blurs };
+  };
+  const byEnter = outcome((p) => p.enter());
+  assert.deepEqual(outcome((p) => p.click("save-name")), byEnter);
+  assert.deepEqual(byEnter, {
+    writes: [KEY],
+    store: stored({ name: "Kuro" }),
+    notes: ["Enter a name", "Name saved"],
+    blurs: 1,
+  });
+});
+
+test("clicking ✕ puts the stored name back, clears the note, gives up the keyboard and writes nothing", () => {
+  const p = open();
+  p.click("settings");
+  host.writes = [];
+  p.type("");
+  p.enter();
+  assert.equal(nameNote(p.render()), "Enter a name");
+  p.type("Kuro");
+  p.click("cancel-name");
+  assert.equal(p.field().value(), "Mochi");
+  assert.equal(nameNote(p.render()), null);
+  assert.equal(p.field().blurs, 1);
+  assert.equal(host.writes.length, 0);
+  assert.deepEqual(host.store[KEY], stored());
 });
 
 test("opening settings shows the latest stored name and no old note", () => {
