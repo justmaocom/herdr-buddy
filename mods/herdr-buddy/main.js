@@ -1,19 +1,30 @@
 import { View, div, image, svg } from "gpui-kit";
-import { Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
+import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, settings, setShared, shared, theme, window } from "herdr";
 import { MINUTE_MS } from "./lib/constants.js";
-import { NEEDS, advanceTime, applyAction, deriveMood, tick } from "./lib/engine.js";
-import { levelOf, normalizeState } from "./lib/model.js";
+import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
+import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
 import {
   ACTION_LABELS,
+  CANCEL,
+  CONFIRM_RESET,
+  DONE,
   MOOD_LABELS,
+  NAME_LABEL,
+  NAME_REJECTIONS,
+  NAME_SAVED,
   NEED_LABELS,
   REACTIONS,
   REJECTIONS,
+  RESET,
   SETTINGS_GLYPH,
+  SETTINGS_TITLE,
+  SETTING_LABELS,
   TITLE,
   levelText,
   levelUpText,
+  onOffText,
+  resetPrompt,
   xpText,
 } from "./lib/strings.js";
 
@@ -84,7 +95,15 @@ export default class Buddy extends View {
     this.width = null;
     this.message = null;
     this.messageTask = null;
+    this.screen = "panel";
+    this.nameNote = null;
     if (checking()) return;
+    this.nameInput = InputState.new();
+    this.nameInput.on("submit", (_e, cx) => this.rename(cx));
+    this.nameInput.on("change", (_e, cx) => {
+      this.nameNote = null;
+      cx.notify();
+    });
     save(load(Date.now()));
     cx.timer.every(MINUTE_MS, () => {
       if (!window()?.visible) return;
@@ -114,15 +133,49 @@ export default class Buddy extends View {
     cx.notify();
   }
 
+  // One field holds "panel", "settings" or "confirmReset", so leaving settings also disarms Reset.
+  show(screen, cx) {
+    if (this.screen === "panel") {
+      this.nameInput.set_value(load(Date.now()).buddy.name);
+      this.nameNote = null;
+    }
+    if (screen === "panel") this.nameInput.blur();
+    this.screen = screen;
+    cx.notify();
+  }
+
+  rename(cx) {
+    const result = validateName(this.nameInput.value());
+    if (result.ok) {
+      const state = load(Date.now());
+      save({ ...state, buddy: { ...state.buddy, name: result.name } });
+      this.nameInput.blur();
+    }
+    this.nameNote = result.ok ? NAME_SAVED : NAME_REJECTIONS[result.reason];
+    cx.notify();
+  }
+
+  toggle(key, cx) {
+    const now = Date.now();
+    const state = load(now);
+    const on = !state.settings[key];
+    save(key === "freezeTime" ? setFreezeTime(state, on, now) : { ...state, settings: { ...state.settings, [key]: on } });
+    cx.notify();
+  }
+
+  reset(cx) {
+    const fresh = createInitialState(Date.now());
+    save(fresh);
+    this.nameInput.set_value(fresh.buddy.name);
+    this.nameNote = null;
+    this.show("settings", cx);
+  }
+
   render() {
     const t = theme();
     const now = Date.now();
     const shown = advanceTime(load(now), now);
-    const { buddy } = shown;
-    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, null);
-    const level = levelOf(buddy.xp);
-    const side = this.width == null ? 160 : Math.max(1, this.width - 2 * PAD);
-    const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
+    const inSettings = this.screen !== "panel";
     return v_flex()
       .id("root")
       .size_full()
@@ -144,48 +197,108 @@ export default class Buddy extends View {
             h_flex()
               .w_full()
               .justify_between()
-              .child(div().font_semibold().child(TITLE))
-              .child(div().text_color(t.muted).child(SETTINGS_GLYPH)),
-          )
-          .child(
-            div()
-              .id("pose")
-              .relative()
-              .flex_none()
-              .cursor_pointer()
-              .on_click((_e, cx) => this.press("pet", cx))
-              .when(!shown.settings.reducedMotion, (el) =>
-                el.loop("top", { from: 0, to: -2, period: buddy.sleeping ? 3200 : 1600 }),
-              )
-              .child(image(`${ASSETS}/${pose}.svg`).size(side))
-              .when(badge, (el) =>
-                el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(0).text_color(t.accent)),
+              .child(div().font_semibold().child(inSettings ? SETTINGS_TITLE : TITLE))
+              .child(
+                div()
+                  .id("settings")
+                  .text_color(t.muted)
+                  .cursor_pointer()
+                  .on_click((_e, cx) => this.show(inSettings ? "panel" : "settings", cx))
+                  .child(SETTINGS_GLYPH),
               ),
           )
-          .child(
-            v_flex()
-              .items_center()
-              .gap(2)
-              .child(div().font_semibold().child(buddy.name))
-              .child(div().text_color(t.muted).child(MOOD_LABELS[mood]))
-              .child(div().text_color(t.muted).child(levelText(level)))
-              .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).text_center().child(this.message?.text ?? "")),
-          )
-          .child(
-            v_flex()
-              .w_full()
-              .gap(8)
-              .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]))))
-              .child(div().text_color(t.muted).child(xpText(level, buddy.xp))),
-          )
-          .child(
-            h_flex()
-              .w_full()
-              .flex_wrap()
-              .justify_center()
-              .gap(8)
-              .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
-          ),
+          .children(inSettings ? this.settingsBody(t, shown) : this.panelBody(t, shown)),
       );
+  }
+
+  panelBody(t, shown) {
+    const { buddy } = shown;
+    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, null);
+    const level = levelOf(buddy.xp);
+    const side = this.width == null ? 160 : Math.max(1, this.width - 2 * PAD);
+    const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
+    return [
+      div()
+        .id("pose")
+        .relative()
+        .flex_none()
+        .cursor_pointer()
+        .on_click((_e, cx) => this.press("pet", cx))
+        .when(!shown.settings.reducedMotion, (el) =>
+          el.loop("top", { from: 0, to: -2, period: buddy.sleeping ? 3200 : 1600 }),
+        )
+        .child(image(`${ASSETS}/${pose}.svg`).size(side))
+        .when(badge, (el) =>
+          el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(0).text_color(t.accent)),
+        ),
+      v_flex()
+        .items_center()
+        .gap(2)
+        .child(div().font_semibold().child(buddy.name))
+        .child(div().text_color(t.muted).child(MOOD_LABELS[mood]))
+        .child(div().text_color(t.muted).child(levelText(level)))
+        .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).text_center().child(this.message?.text ?? "")),
+      v_flex()
+        .w_full()
+        .gap(8)
+        .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]))))
+        .child(div().text_color(t.muted).child(xpText(level, buddy.xp))),
+      h_flex()
+        .w_full()
+        .flex_wrap()
+        .justify_center()
+        .gap(8)
+        .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+    ];
+  }
+
+  settingsBody(t, shown) {
+    const armed = this.screen === "confirmReset";
+    return [
+      v_flex()
+        .w_full()
+        .gap(4)
+        .child(div().text_color(t.muted).child(NAME_LABEL))
+        .child(
+          Input.new(this.nameInput)
+            .w_full()
+            .h(32)
+            .px(8)
+            .items_center()
+            .rounded(6)
+            .border(1)
+            .border_color(t.border)
+            .bg(t.background)
+            .text_color(t.foreground),
+        )
+        .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).child(this.nameNote ?? "")),
+      ...Object.keys(SETTING_LABELS).map((key) =>
+        h_flex()
+          .w_full()
+          .flex_wrap()
+          .justify_between()
+          .items_center()
+          .gap(8)
+          .child(SETTING_LABELS[key])
+          .child(button(t, key, onOffText(shown.settings[key]), (_e, cx) => this.toggle(key, cx))),
+      ),
+      v_flex()
+        .w_full()
+        .items_start()
+        .gap(8)
+        .when(!armed, (el) => el.child(button(t, "reset", RESET, (_e, cx) => this.show("confirmReset", cx))))
+        .when(armed, (el) =>
+          el
+            .child(div().child(resetPrompt(shown.buddy.name)))
+            .child(
+              h_flex()
+                .flex_wrap()
+                .gap(8)
+                .child(button(t, "confirm-reset", CONFIRM_RESET, (_e, cx) => this.reset(cx)))
+                .child(button(t, "cancel", CANCEL, (_e, cx) => this.show("settings", cx))),
+            ),
+        ),
+      button(t, "done", DONE, (_e, cx) => this.show("panel", cx)),
+    ];
   }
 }

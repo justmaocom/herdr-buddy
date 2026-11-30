@@ -1,7 +1,7 @@
-import { test, beforeEach } from "node:test";
+import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { applyAction } from "../mods/herdr-buddy/lib/engine.js";
+import { NEEDS, applyAction } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState, normalizeState } from "../mods/herdr-buddy/lib/model.js";
 
 const recordingElement = (kind, arg) => {
@@ -23,6 +23,8 @@ const recordingElement = (kind, arg) => {
 };
 
 let host;
+// Never reset: one focus() call in any test fails it, since the mod must never take the keyboard.
+let focusCalls = 0;
 const asJson = (v) => JSON.parse(JSON.stringify(v));
 globalThis.fake = {
   View: class {},
@@ -34,6 +36,27 @@ globalThis.fake = {
   Progress: { new: (id) => recordingElement("Progress", id) },
   ProgressTrack: { new: () => recordingElement("ProgressTrack") },
   ProgressIndicator: { new: () => recordingElement("ProgressIndicator") },
+  InputState: {
+    new: ({ value = "" } = {}) => {
+      const field = {
+        text: value,
+        handlers: {},
+        blurs: 0,
+        value: () => field.text,
+        set_value: (next) => {
+          field.text = next;
+        },
+        on: (event, fn) => {
+          field.handlers[event] = fn;
+          return true;
+        },
+        focus: () => focusCalls++,
+        blur: () => field.blurs++,
+      };
+      return field;
+    },
+  },
+  Input: { new: (state) => recordingElement("Input", state) },
   shared: (k) => host.store[k],
   setShared: (k, v) => {
     host.writes.push(k);
@@ -47,7 +70,7 @@ globalThis.fake = {
 };
 const HOST_IMPORTS = {
   "gpui-kit": ["View", "div", "image", "svg"],
-  "gpui-base": ["Progress", "ProgressIndicator", "ProgressTrack", "h_flex", "v_flex"],
+  "gpui-base": ["Input", "InputState", "Progress", "ProgressIndicator", "ProgressTrack", "h_flex", "v_flex"],
   herdr: ["checking", "settings", "setShared", "shared", "theme", "window"],
 };
 registerHooks({
@@ -77,6 +100,10 @@ const reset = () => {
 beforeEach((t) => {
   reset();
   t.mock.timers.enable({ apis: ["Date"], now: T0 });
+});
+
+afterEach(() => {
+  assert.equal(focusCalls, 0);
 });
 
 const stored = (buddy = {}, settings = {}) => {
@@ -116,12 +143,20 @@ const stage = (tree) => {
   };
 };
 
+// The line under the name field, or null while it is empty.
+const nameNote = (tree) => {
+  const all = texts(tree);
+  const next = all[all.indexOf("Name") + 1];
+  return next === "Agent sync" ? null : next;
+};
+
 function open() {
   const timers = [];
   const tasks = [];
   const cx = makeCx(timers, tasks);
   const view = new Buddy();
   view.init(undefined, cx);
+  const field = () => nodes(view.render(cx)).find((n) => n.kind === "Input").arg;
   return {
     view,
     timers,
@@ -130,6 +165,17 @@ function open() {
     tick: () => timers.forEach(({ fn }) => fn({})),
     render: () => view.render(cx),
     click: (id) => arg(byId(view.render(cx), id), "on_click")({}, cx),
+    field,
+    // A keystroke: the text changes, then the field reports the change. Each returns the cx it handed over.
+    type: (text, at = makeCx()) => {
+      field().set_value(text);
+      field().handlers.change({}, at);
+      return at;
+    },
+    enter: (at = makeCx()) => {
+      field().handlers.submit({}, at);
+      return at;
+    },
   };
 }
 
@@ -391,4 +437,160 @@ test("the Pose bobs 2 px, slower asleep, and not at all with reduced motion", ()
   assert.ok(asleep[0][2].period > period);
   assert.deepEqual(loops(stored({}, { reducedMotion: true })), []);
   assert.deepEqual(loops(stored({ sleeping: true }, { reducedMotion: true })), []);
+});
+
+const SETTINGS_VIEW = [
+  "Settings", "⚙",
+  "Name",
+  "Agent sync", "On", "Freeze time", "Off", "Reduced motion", "Off",
+  "Reset", "Done",
+];
+
+test("⚙ swaps the panel body for settings and back, Done goes back too, and leaving gives up the keyboard", () => {
+  const p = open();
+  const panel = texts(p.render());
+  host.writes = [];
+  p.click("settings");
+  assert.deepEqual(texts(p.render()), SETTINGS_VIEW);
+  assert.equal(p.field().value(), "Mochi");
+  const field = p.field();
+  p.click("settings");
+  assert.deepEqual(texts(p.render()), panel);
+  assert.equal(field.blurs, 1);
+  p.click("settings");
+  p.click("done");
+  assert.deepEqual(texts(p.render()), panel);
+  assert.equal(field.blurs, 2);
+  assert.equal(host.writes.length, 0);
+});
+
+test("Enter saves the trimmed name without moving time, shows it was saved and gives up the keyboard", (t) => {
+  const p = open();
+  p.click("settings");
+  host.writes = [];
+  t.mock.timers.setTime(T0 + 5.5 * MIN);
+  p.type("  Kuro  ");
+  assert.equal(p.enter().notified, 1);
+  assert.equal(host.writes.length, 1);
+  assert.deepEqual(host.store[KEY], stored({ name: "Kuro" }));
+  assert.equal(p.field().blurs, 1);
+  assert.equal(nameNote(p.render()), "Name saved");
+  p.click("settings");
+  assert.equal(stage(p.render()).lines[0], "Kuro");
+});
+
+test("a rejected name shows why and writes nothing, and typing clears the reason", () => {
+  const p = open();
+  p.click("settings");
+  host.writes = [];
+  for (const [typed, reason] of [
+    ["   ", "Enter a name"],
+    ["a\u0007b", "No control characters"],
+    ["x".repeat(25), "24 characters at most"],
+  ]) {
+    p.type(typed);
+    assert.equal(p.enter().notified, 1);
+    assert.equal(nameNote(p.render()), reason);
+    assert.equal(p.type("Kuro").notified, 1);
+    assert.equal(nameNote(p.render()), null);
+  }
+  assert.equal(host.writes.length, 0);
+  assert.equal(p.field().blurs, 0);
+});
+
+test("opening settings shows the latest stored name and no old note", () => {
+  const p = open();
+  p.click("settings");
+  p.type("");
+  p.enter();
+  p.click("settings");
+  host.store[KEY] = stored({ name: "Kuro" });
+  p.click("settings");
+  assert.equal(p.field().value(), "Kuro");
+  assert.equal(nameNote(p.render()), null);
+});
+
+test("Agent sync and Reduced motion flip their stored setting and label, and leave time alone", (t) => {
+  const p = open();
+  p.click("settings");
+  t.mock.timers.setTime(T0 + 5.5 * MIN);
+  const labels = () => ["agentSync", "reducedMotion"].map((id) => texts(byId(p.render(), id))[0]);
+  p.click("agentSync");
+  p.click("reducedMotion");
+  assert.deepEqual(host.store[KEY], stored({}, { agentSync: false, reducedMotion: true }));
+  assert.deepEqual(labels(), ["Off", "On"]);
+  p.click("agentSync");
+  p.click("reducedMotion");
+  assert.deepEqual(host.store[KEY], stored());
+  assert.deepEqual(labels(), ["On", "Off"]);
+});
+
+test("Reduced motion from settings stops the bob, and turning it off brings it back", () => {
+  const p = open();
+  const flip = () => ["settings", "reducedMotion", "settings"].forEach(p.click);
+  flip();
+  assert.deepEqual(calls(p.render(), "loop"), []);
+  flip();
+  assert.equal(calls(p.render(), "loop").length, 1);
+});
+
+test("Freeze time holds the stored Needs, and time counts again only from when it is turned off", (t) => {
+  const p = open();
+  p.click("settings");
+  t.mock.timers.setTime(T0 + 3 * MIN);
+  p.click("freezeTime");
+  const frozen = host.store[KEY];
+  assert.equal(frozen.settings.freezeTime, true);
+  assert.equal(texts(byId(p.render(), "freezeTime"))[0], "On");
+  host.writes = [];
+  t.mock.timers.setTime(T0 + 13 * MIN);
+  p.tick();
+  assert.equal(host.writes.length, 0);
+  p.click("freezeTime");
+  const thawed = host.store[KEY];
+  assert.equal(thawed.settings.freezeTime, false);
+  assert.equal(thawed.buddy.lastUpdatedAt, T0 + 13 * MIN);
+  assert.deepEqual(NEEDS.map((n) => thawed.buddy[n]), NEEDS.map((n) => frozen.buddy[n]));
+  t.mock.timers.setTime(T0 + 29 * MIN);
+  p.tick();
+  assert.equal(host.store[KEY].buddy.lastUpdatedAt, T0 + 29 * MIN);
+  assert.equal(host.store[KEY].buddy.fullness, frozen.buddy.fullness - 16 / 30);
+});
+
+test("Reset asks first: Cancel writes nothing, Confirm writes a fresh Buddy", (t) => {
+  host.store[KEY] = stored({ name: "Kuro", xp: 240 }, { reducedMotion: true });
+  const p = open();
+  p.click("settings");
+  p.type("");
+  p.enter();
+  host.writes = [];
+  p.click("reset");
+  assert.deepEqual(texts(p.render()).slice(-4), ["Reset Kuro? Everything starts over.", "Confirm reset", "Cancel", "Done"]);
+  assert.equal(byId(p.render(), "reset"), undefined);
+  p.click("cancel");
+  assert.deepEqual(texts(p.render()).slice(-2), ["Reset", "Done"]);
+  assert.equal(host.writes.length, 0);
+  t.mock.timers.setTime(T0 + 7 * MIN);
+  p.click("reset");
+  assert.equal(host.writes.length, 0);
+  p.click("confirm-reset");
+  assert.equal(host.writes.length, 1);
+  assert.deepEqual(host.store[KEY], createInitialState(T0 + 7 * MIN));
+  assert.equal(p.field().value(), "Mochi");
+  assert.deepEqual(texts(p.render()), SETTINGS_VIEW);
+});
+
+test("leaving settings while Reset is armed disarms it", () => {
+  const p = open();
+  host.writes = [];
+  for (const leave of ["settings", "done"]) {
+    p.click("settings");
+    p.click("reset");
+    p.click(leave);
+    p.click("settings");
+    assert.ok(byId(p.render(), "reset"));
+    assert.equal(byId(p.render(), "confirm-reset"), undefined);
+    p.click("settings");
+  }
+  assert.equal(host.writes.length, 0);
 });
