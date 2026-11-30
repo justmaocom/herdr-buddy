@@ -57,6 +57,6 @@ Steps:
 - Only Enter or ✓ saves the name. `Done` or ⚙ drops text that was not sent, and the next visit shows the stored name again.
 - The minute tick moves `lastUpdatedAt` and the Needs between two reads. Compare the name and the settings with `named`, and compare the Needs only across a Freeze time window, where no tick writes.
 - Turning Freeze time on first applies the whole minutes since the last write, then sets `lastUpdatedAt` to the click. The Needs in `freeze-on.json` can therefore sit a little below the ones in `settings-key-before.json`.
-- `Agent sync` is only stored for now. It changes nothing on screen until the Agent status work in issue #10.
+- `Agent sync` also removes or brings back the Agent status line and the agent Moods. `agent-sync` in [Agent status](./agent-status.md) checks that.
 - A hot reload closes the settings view, and the panel shows its usual body. That is not a lost setting.
 - The script changes the person's real Buddy. Always end with Restore, and never write the key yourself.

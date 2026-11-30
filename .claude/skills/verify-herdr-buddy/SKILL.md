@@ -5,7 +5,7 @@ description: Drive the herdr-buddy mod in the person's running Herdr window (the
 
 # Verify herdr-buddy in the running app
 
-herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layout that draws the Buddy (see `GLOSSARY.md`). The surface is the panel inside the Herdr desktop window. The harness is the `herdr-app` CLI (`status`, `do`, `shot`, `check`) plus two scripts in this folder. Feature recipes are in [`features/README.md`](features/README.md).
+herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layout that draws the Buddy (see `GLOSSARY.md`). The surface is the panel inside the Herdr desktop window. The harness is the `herdr-app` CLI (`status`, `do`, `shot`, `check`) plus three scripts in this folder. Feature recipes are in [`features/README.md`](features/README.md).
 
 ## Read this first: you are driving the person's own window
 
@@ -95,4 +95,6 @@ Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrit
 - `doctor.mjs`: the read-only check above. Honours `HERDR_APP_HOME`.
 - `panel.mjs <shot.png> <crop.png> [panel-px]`: crop the dock and locate the Pose. It reads `window.json` for the window's logical size and refuses a shot that does not match it. It assumes zoom 1 and the dock as the rightmost block, as in `buddy-dev`.
 
-Both need only Node (no packages). Run them from the repo root.
+- `agent-status.mjs <run dir> <tmp shot dir> <panel id>`: show a throwaway space, drive its reporter terminal through every Agent status, crop the panel at each step, then show the person's space again and close the throwaway one. See [`features/agent-status.md`](features/agent-status.md).
+
+All three need only Node (no packages). Run them from the repo root.
