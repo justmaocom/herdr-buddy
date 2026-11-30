@@ -1,5 +1,8 @@
+import { NAME_MAX_CODE_POINTS } from "./constants.js";
+
 export const TITLE = "Herdr Buddy";
 export const SETTINGS_GLYPH = "⚙";
+export const SETTINGS_TITLE = "Settings";
 
 export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy" };
 
@@ -35,3 +38,20 @@ export const REJECTIONS = {
 export const levelText = (level) => `Level ${level}`;
 export const levelUpText = (level) => `Level ${level}!`;
 export const xpText = (level, xp) => `Lv ${level} · ${xp} XP`;
+
+export const NAME_LABEL = "Name";
+export const NAME_SAVED = "Name saved";
+export const NAME_REJECTIONS = {
+  empty: "Enter a name",
+  control: "No control characters",
+  tooLong: `${NAME_MAX_CODE_POINTS} characters at most`,
+};
+
+export const SETTING_LABELS = { agentSync: "Agent sync", freezeTime: "Freeze time", reducedMotion: "Reduced motion" };
+export const onOffText = (on) => (on ? "On" : "Off");
+
+export const RESET = "Reset";
+export const CONFIRM_RESET = "Confirm reset";
+export const CANCEL = "Cancel";
+export const resetPrompt = (name) => `Reset ${name}? Everything starts over.`;
+export const DONE = "Done";

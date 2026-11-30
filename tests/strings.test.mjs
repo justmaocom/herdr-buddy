@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { validateName } from "../mods/herdr-buddy/lib/model.js";
 import * as strings from "../mods/herdr-buddy/lib/strings.js";
 
 const MOODS = {
@@ -49,4 +50,31 @@ test("Level, level-up and XP lines read as the spec writes them", () => {
   assert.equal(strings.levelText(3), "Level 3");
   assert.equal(strings.levelUpText(3), "Level 3!");
   assert.equal(strings.xpText(3, 240), "Lv 3 · 240 XP");
+});
+
+test("every way validateName rejects a name has its text", () => {
+  const reasons = ["   ", "a\u0007b", "x".repeat(25)].map((name) => validateName(name).reason);
+  assert.deepEqual(Object.keys(strings.NAME_REJECTIONS).sort(), reasons.sort());
+  assert.deepEqual(strings.NAME_REJECTIONS, {
+    empty: "Enter a name",
+    control: "No control characters",
+    tooLong: "24 characters at most",
+  });
+});
+
+test("the settings view reads as the spec names it", () => {
+  assert.equal(strings.SETTINGS_TITLE, "Settings");
+  assert.equal(strings.NAME_LABEL, "Name");
+  assert.equal(strings.NAME_SAVED, "Name saved");
+  assert.deepEqual(strings.SETTING_LABELS, {
+    agentSync: "Agent sync",
+    freezeTime: "Freeze time",
+    reducedMotion: "Reduced motion",
+  });
+  assert.deepEqual([strings.onOffText(true), strings.onOffText(false)], ["On", "Off"]);
+  assert.deepEqual(
+    [strings.RESET, strings.CONFIRM_RESET, strings.CANCEL, strings.DONE],
+    ["Reset", "Confirm reset", "Cancel", "Done"],
+  );
+  assert.equal(strings.resetPrompt("Kuro"), "Reset Kuro? Everything starts over.");
 });
