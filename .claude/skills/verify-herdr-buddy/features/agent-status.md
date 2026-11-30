@@ -65,6 +65,8 @@ Measured on 2026-11-30 with Herdr 0.1.18 on a 1× display: every row of the tabl
 - **Asleep.** The person clicks `Sleep`. The line still shows, the Mood reads `Asleep`, and the Badge is Zz. The person clicks `Wake`.
 - **Agent sync.** The person clicks ⚙, then the button next to `Agent sync` so that it reads `Off`, then `Done`. The panel has no line under the buttons. The Mood shows no Curious, Celebrating or Busy, even when the space has an agent at work. `key` shows `agentSync: false`. The person sets it back to `On` the same way, and the line and the agent Mood come back.
 
+Measured on 2026-11-30 with the person clicking, in a space where this session reported `working`: with Agent sync `Off`, the panel had no line and showed Content. With `On` again, it showed the line and Busy. Asleep, it showed Asleep with the Zz Badge and kept the line.
+
 ## Gotchas
 
 - While nobody shows its tab, an agent whose program reports `idle` after `blocked` or `done` reads `done`. The `idle` step therefore reads `done`. Only a look gives `idle`. The script shows the reporter tab, which is a look, before the `looked` step. Working followed by idle was not measured.
