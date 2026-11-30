@@ -37,7 +37,9 @@ The MVP has no server, LLM API, account, inventory or currency, and no pet death
 These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`) on 2026-11-27. Installed definitions win if a later host differs. Never edit generated files or shipped mods/layouts.
 
 - **View:** a native `View` subclass in `main.js` with `init(props, cx)`, `render(cx)` and optional `close(cx)`. Imports come only from `gpui-kit`, `gpui-base` and `herdr`. No DOM, CSS or Node runtime. No `setTimeout` or `setInterval`; use `cx.timer.every` and `cx.timer.after`. Never keep a `cx`; each callback gets its own.
-- **Colors and art:** `theme()` for every UI color. `image("mods/herdr-buddy/assets/<pose>.svg")` for the Buddy; `image()` takes SVG and PNG. Pixel art is SVG `<rect>` grids with `shape-rendering="crispEdges"`. The host rasterizes an SVG near its intrinsic `width` and `height`, then resamples that bitmap to the drawn size. A Pose therefore keeps `viewBox="0 0 20 20"` but sets `width` and `height` to 320, at least its largest drawn size. At 20 the cat blurred into 5 px ramps; at 320 it stays sharp at 200, 240 and 360 px panels (M0). A missing image path draws an empty box of its size, with no error and no crash, so there is no fallback code. No scaling option for PNG exists.
+- **Colors and art:** `theme()` for every UI color. `image("mods/herdr-buddy/assets/<pose>.svg")` for the Buddy; `image()` takes SVG and PNG. Pixel art is SVG `<rect>` grids with `shape-rendering="crispEdges"`. The host rasterizes an SVG near its intrinsic `width` and `height`, then resamples that bitmap to the drawn size. A Pose therefore keeps `viewBox="0 0 20 20"` but sets `width` and `height` to 320, at least its largest drawn size. At 20 the cat blurred into 5 px ramps; at 320 it stays sharp at 200, 240 and 360 px panels (M0). A missing image path draws an empty box of its size, with no error and no crash, so there is no fallback code. No scaling option for PNG exists. `scripts/art.mjs` generates every Pose and Badge from ASCII grids; edit the grids and rerun it, never the SVGs.
+
+  A Badge is a one-color 9×9 SVG mask at `assets/badge/<badge>.svg`, named by the `badge` value of `deriveMood`. It is drawn with `svg()` and tinted from `theme()`, which keeps it readable in light and dark. Unlike `image()`, `svg()` rasterizes at the drawn size, so a Badge is drawn at a multiple of 9 px (27 or 36). Measured 2026-11-30 on Herdr 0.1.18 at 1×: 0% blended pixels at 27 and 36 px, 16–23% at 32 px. Text glyphs were rejected: they cover only 4 of the 10 Badges, render anti-aliased in the person's `ui_font`, and clash with the pixel art.
 - **Motion:** native only. `.loop()` animates `opacity`, `width`, `height`, `left` or `top`; `.frames()` cycles text only; `.spin()` turns an SVG. There is no image sprite-sheet API, and no JS animation loop is allowed.
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
 - **Storage:** one Buddy per app home under `shared("herdr-buddy.state.v1")` ([ADR 0002](adr/0002-version-in-storage-key.md)). `setShared` re-renders every mod in the window, so writes stay rare ([ADR 0001](adr/0001-time-by-derivation-rare-writes.md)). Other mods can read shared data, so store nothing sensitive. Read the latest value right before each mutation, never a cached snapshot. Never write in `render`. Never write while `checking()` is true. Two separate app processes are not a supported sync case: the host is last-write-wins.
@@ -115,17 +117,17 @@ The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is
 
 | Mood | When | Pose | Badge |
 |---|---|---|---|
-| Asleep | asleep | sleep | z |
-| Reacting | a Reaction is showing | happy | that Reaction's mark |
-| Hungry | fullness ≤ 20 | sad | food |
-| Tired | energy ≤ 20 | sad | tired mark |
-| Sad | happiness ≤ 20 | sad | sad mark |
-| Curious | agent sync on, status blocked | idle | ? |
-| Celebrating | agent sync on, status done | happy | ✓ |
-| Busy | agent sync on, status working | idle | working mark |
+| Asleep | asleep | sleep | sleep (Zz) |
+| Reacting | a Reaction is showing | happy | pet (heart), feed (fish) or play (ball of yarn) |
+| Hungry | fullness ≤ 20 | sad | fullness (fish bone) |
+| Tired | energy ≤ 20 | sad | energy (low battery) |
+| Sad | happiness ≤ 20 | sad | happiness (broken heart) |
+| Curious | agent sync on, status blocked | idle | blocked (?) |
+| Celebrating | agent sync on, status done | happy | done (✓) |
+| Busy | agent sync on, status working | idle | working (gear) |
 | Content | otherwise | idle | none |
 
-The exact Badge glyphs are chosen in M2. **Motion:** every Pose bobs 2 px with `.loop("top", …)`, slower while Asleep. Reduced motion turns the loop off. Nothing else moves.
+Each Badge cell gives the `badge` value, which is also the file name, and then the drawing in parentheses. **Motion:** every Pose bobs 2 px with `.loop("top", …)`, slower while Asleep. Reduced motion turns the loop off. Nothing else moves.
 
 ## 6. Agent status
 
@@ -183,6 +185,7 @@ herdr-buddy/
   GLOSSARY.md
   docs/herdr-buddy-SPEC.md
   docs/adr/
+  scripts/art.mjs             # Pose and Badge grids; `node scripts/art.mjs` writes assets/
   mods/herdr-buddy/
     mod.json
     main.js                   # View, shared read/write, timers, agent status line
@@ -191,11 +194,13 @@ herdr-buddy/
       engine.js               # advanceTime, tick, setFreezeTime, applyAction, needsChanged, deriveMood
       constants.js            # balance values
       strings.js              # English UI text
-    assets/                   # idle.svg, happy.svg, sleep.svg, sad.svg (+ badge glyphs)
+    assets/                   # idle.svg, happy.svg, sleep.svg, sad.svg
+      badge/                  # one 9×9 mask per Badge, named by deriveMood's badge value
   tests/
     engine.test.mjs
     model.test.mjs
     main.test.mjs             # main.js against a fake host: writes counted per spec §3, §7
+    art.test.mjs              # assets equal scripts/art.mjs output; every Pose and Badge has a file
 ```
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
@@ -275,7 +280,7 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 
 Still open:
 
-- the exact Badge glyphs (M2);
 - whether 320 px keeps the Pose crisp on a 2× display, where a 360 px panel draws it at 656 physical px (M2);
+- the verify skill's `pose.height ≈ 0.95 × (px − 32)` holds only for idle, happy and sleep: `sad.svg` spans 18 rows (rows 2–19, head lowered), so a shown sad Pose is 0.9 × (px − 32) tall (#8);
 - where the first dock lands when the shown layout is a shipped one, as for a new user (#11);
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 ran at zoom 1, where both readings agree.
