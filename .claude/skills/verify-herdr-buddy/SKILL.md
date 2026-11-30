@@ -11,7 +11,7 @@ herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layou
 
 - There is one Herdr window, the one this session and the person work in. Isolation is untested: herdr-core's config lives outside the app home, so a second `HERDR_APP_HOME` would likely share the person's terminals. Treat the window as shared. Never launch bare `herdr-app`, and never quit, close, restart or signal the app or `hc`.
 - One installed copy at `~/.config/herdr-app/mods/herdr-buddy` serves every checkout. Runs are not parallel-safe across worktrees or agents: whoever synced last owns the panel. Doctor catches a copy that is not yours.
-- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons and the `Bob`/`Stop bob` button) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
+- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons, clicking the Buddy, and what follows from them: the message line, a Reaction, the Wake label) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
 - The panel reads and writes the person's real Buddy in `shared("herdr-buddy.state.v1")`, saved in `shared.json`. Read that key as evidence; never write or reset it. A sync reloads the panel, and the reload writes the key once if it was absent or malformed.
 
 ## Launch
@@ -67,7 +67,7 @@ herdr-app shot "$TMPSHOT/s.png" >/dev/null
 .claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/s.png" "$RUN/<name>.png" <panel px>
 ```
 
-`panel.mjs` crops the rightmost `<panel px>` (default 240) of the shot, which is the Buddy dock, and prints JSON in logical px: `scale` (2 on a Retina display), `panel`, and `pose` (the bounding box of pixels in the Pose palette, read from `mods/herdr-buddy/assets/*.svg`; `null` means no Pose drawn). The cat fills 18 of the 20 viewBox columns and 19 rows, and the Pose image is the panel width minus 32 (16 px padding each side). So a shown Pose has `pose.width ≈ 0.9 × (px − 32)` and `pose.height ≈ 0.95 × (px − 32)`, within 1 px. Look at the crop too (Read the PNG): numbers do not show a wrong Pose or a missing label.
+`panel.mjs` crops the rightmost `<panel px>` (default 240) of the shot, which is the Buddy dock, and prints JSON in logical px: `scale` (2 on a Retina display), `panel`, and `pose` (the bounding box of pixels in the Pose palette, read from `mods/herdr-buddy/assets/*.svg`; `null` means no Pose drawn). The cat fills 18 of the 20 viewBox columns and 19 rows, and the Pose image is the panel width minus 32 (16 px padding each side). So a shown Pose has `pose.width ≈ 0.9 × (px − 32)` and `pose.height ≈ 0.95 × (px − 32)`, within 1 px. The sad Pose spans 18 rows (head lowered), so its height is `0.9 × (px − 32)`. Look at the crop too (Read the PNG): numbers do not show a wrong Pose or a missing label.
 
 ## Evidence
 
@@ -88,7 +88,7 @@ rm -rf "$TMPSHOT"
 .claude/skills/verify-herdr-buddy/doctor.mjs   # must match the first run's panel
 ```
 
-Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrites it. If you edited a file in the repo only to test a reload, revert it and run the Launch rsync again. Run Cleanup after a failed attempt too. Never edit other layouts, `settings.json` or `shared.json`, and never quit the app.
+Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrites it. If you edited a file in the repo only to test a reload, revert it and run the Launch rsync again. Run Cleanup after a failed attempt too. Never edit other layouts, `settings.json` or `shared.json`, and never quit the app. The one exception is the light theme check in [`features/panel-ui.md`](features/panel-ui.md): it sets `buddy-dev`'s root theme for one shot and restores the file byte for byte.
 
 ## Helpers
 

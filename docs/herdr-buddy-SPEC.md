@@ -201,6 +201,7 @@ herdr-buddy/
     model.test.mjs
     main.test.mjs             # main.js against a fake host: writes counted per spec §3, §7
     art.test.mjs              # assets equal scripts/art.mjs output; every Pose and Badge has a file
+    strings.test.mjs          # every Mood, Reaction and rejection reason has its English text
 ```
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
@@ -281,6 +282,5 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 Still open:
 
 - whether 320 px keeps the Pose crisp on a 2× display, where a 360 px panel draws it at 656 physical px (M2);
-- the verify skill's `pose.height ≈ 0.95 × (px − 32)` holds only for idle, happy and sleep: `sad.svg` spans 18 rows (rows 2–19, head lowered), so a shown sad Pose is 0.9 × (px − 32) tall (#8);
 - where the first dock lands when the shown layout is a shipped one, as for a new user (#11);
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 ran at zoom 1, where both readings agree.
