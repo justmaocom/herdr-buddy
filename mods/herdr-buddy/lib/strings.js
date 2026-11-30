@@ -20,6 +20,15 @@ export const MOOD_LABELS = {
   content: "Content",
 };
 
+// Keyed by the space status Herdr reports, with "none" for no status.
+export const AGENT_STATUS_LINES = {
+  working: "A coding agent is working",
+  blocked: "A coding agent needs you",
+  done: "A coding agent is done",
+  idle: "Coding agents are idle",
+  none: "No coding agents here",
+};
+
 export const REACTIONS = {
   pet: (name) => `${name} purrs ♥`,
   feed: (name) => `${name} is eating`,
