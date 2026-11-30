@@ -67,11 +67,15 @@ globalThis.fake = {
   window: () => (host.checking ? null : { visible: host.visible }),
   settings: () => ({ zoom: 1 }),
   theme: () => ({}),
+  spaces: () => {
+    host.spaceReads++;
+    return host.spaces;
+  },
 };
 const HOST_IMPORTS = {
   "gpui-kit": ["View", "div", "image", "svg"],
   "gpui-base": ["Input", "InputState", "Progress", "ProgressIndicator", "ProgressTrack", "h_flex", "v_flex"],
-  herdr: ["checking", "settings", "setShared", "shared", "theme", "window"],
+  herdr: ["checking", "settings", "setShared", "shared", "spaces", "theme", "window"],
 };
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -94,7 +98,7 @@ const POSE = (name) => `mods/herdr-buddy/assets/${name}.svg`;
 const BADGE = (name) => `mods/herdr-buddy/assets/badge/${name}.svg`;
 
 const reset = () => {
-  host = { store: {}, writes: [], checking: false, visible: true };
+  host = { store: {}, writes: [], checking: false, visible: true, spaces: [], spaceReads: 0 };
 };
 
 beforeEach((t) => {
@@ -300,6 +304,7 @@ test("a fresh Buddy shows the panel top to bottom, its Pose as wide as the panel
     "Mochi", "Content", "Level 1",
     "Fullness", "80", "Happiness", "80", "Energy", "80", "Lv 1 · 0 XP",
     "Pet", "Feed", "Play", "Sleep",
+    "No coding agents here",
   ]);
   assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Level 1"] });
   arg(byId(tree, "root"), "on_size_change")({ width: 240, height: 600 }, p.cx);
@@ -413,7 +418,7 @@ test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep c
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "wake")), ["Wake"]);
   assert.equal(byId(tree, "sleep"), undefined);
-  assert.deepEqual(texts(tree).slice(-4), ["Pet", "Feed", "Play", "Wake"]);
+  assert.deepEqual(texts(tree).slice(-5, -1), ["Pet", "Feed", "Play", "Wake"]);
   assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
   assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Level 1"] });
   p.click("wake");
@@ -437,6 +442,93 @@ test("the Pose bobs 2 px, slower asleep, and not at all with reduced motion", ()
   assert.ok(asleep[0][2].period > period);
   assert.deepEqual(loops(stored({}, { reducedMotion: true })), []);
   assert.deepEqual(loops(stored({ sleeping: true }, { reducedMotion: true })), []);
+});
+
+const space = (status, active = true) => ({ active, status });
+
+// What the panel shows of the Agent status: its line (null when absent), Mood, Pose and Badge.
+const agentSeen = (tree) => {
+  const { pose, badge, lines } = stage(tree);
+  const line = byId(tree, "agent-status");
+  return { line: line ? texts(line)[0] : null, mood: lines[1], pose, badge };
+};
+
+test("each Agent status of the shown space gives its line, Mood, Pose and Badge", () => {
+  const none = { line: "No coding agents here", mood: "Content", pose: POSE("idle"), badge: null };
+  for (const [spaces, want] of [
+    [[space("working")], { line: "A coding agent is working", mood: "Busy", pose: POSE("idle"), badge: BADGE("working") }],
+    [[space("blocked")], { line: "A coding agent needs you", mood: "Curious", pose: POSE("idle"), badge: BADGE("blocked") }],
+    [[space("done")], { line: "A coding agent is done", mood: "Celebrating", pose: POSE("happy"), badge: BADGE("done") }],
+    [[space("idle")], { line: "Coding agents are idle", mood: "Content", pose: POSE("idle"), badge: null }],
+    [[], none],
+    [[space(null)], none],
+  ]) {
+    reset();
+    host.spaces = spaces;
+    const tree = open().render();
+    assert.deepEqual(agentSeen(tree), want);
+    assert.equal(texts(tree).at(-1), want.line);
+  }
+});
+
+test("only the shown space counts, wherever it sits in the list", () => {
+  host.spaces = [space("blocked", false), space("working"), space("done", false)];
+  assert.deepEqual(agentSeen(open().render()), {
+    line: "A coding agent is working",
+    mood: "Busy",
+    pose: POSE("idle"),
+    badge: BADGE("working"),
+  });
+});
+
+test("a new status shows on the next render with no other input: done turning idle ends Celebrating", () => {
+  const p = open();
+  host.writes = [];
+  host.spaces = [space("done")];
+  assert.equal(agentSeen(p.render()).mood, "Celebrating");
+  host.spaces = [space("idle")];
+  assert.deepEqual(agentSeen(p.render()), {
+    line: "Coding agents are idle",
+    mood: "Content",
+    pose: POSE("idle"),
+    badge: null,
+  });
+  assert.equal(host.writes.length, 0);
+});
+
+test("asleep, the Buddy still shows the Agent status line", () => {
+  host.store[KEY] = stored({ sleeping: true });
+  host.spaces = [space("blocked")];
+  assert.deepEqual(agentSeen(open().render()), {
+    line: "A coding agent needs you",
+    mood: "Asleep",
+    pose: POSE("sleep"),
+    badge: BADGE("sleep"),
+  });
+});
+
+test("with Agent sync off, agents are ignored: no line, no agent Mood, and spaces are never read", () => {
+  host.store[KEY] = stored({}, { agentSync: false });
+  host.spaces = [space("blocked")];
+  const p = open();
+  const tree = p.render();
+  assert.deepEqual(agentSeen(tree), { line: null, mood: "Content", pose: POSE("idle"), badge: null });
+  assert.equal(texts(tree).at(-1), "Sleep");
+  p.click("settings");
+  p.render();
+  assert.equal(host.spaceReads, 0);
+});
+
+test("turning Agent sync off in settings hides the line and agent Mood, and turning it on brings them back", () => {
+  const p = open();
+  host.spaces = [space("blocked")];
+  const curious = { line: "A coding agent needs you", mood: "Curious", pose: POSE("idle"), badge: BADGE("blocked") };
+  const flip = () => ["settings", "agentSync", "settings"].forEach(p.click);
+  assert.deepEqual(agentSeen(p.render()), curious);
+  flip();
+  assert.deepEqual(agentSeen(p.render()), { line: null, mood: "Content", pose: POSE("idle"), badge: null });
+  flip();
+  assert.deepEqual(agentSeen(p.render()), curious);
 });
 
 const SETTINGS_VIEW = [
