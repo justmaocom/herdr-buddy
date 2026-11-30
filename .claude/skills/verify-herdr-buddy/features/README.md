@@ -34,10 +34,10 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Pose motion](./pose-motion.md) covers the 2 px bob loop, its slower swing while asleep, and Reduced motion.
 - [Panel UI](./panel-ui.md) covers what the panel shows (header, Pose and Badge, stage text, bars, buttons) across 200–360 px, and the care actions with their messages.
 - [Persistence](./persistence.md) covers the stored Buddy: its first write, a hot reload, a layout switch, a restart, the minute tick and care-action writes.
+- [Settings](./settings.md) covers the settings view behind ⚙: its layout, the Name field and the keyboard, the three toggles with Freeze time's effect on the Needs, the two-step Reset, and keeping the name and settings through a reload. Click-driven.
 
 ## Not mapped yet
 
 These spec features (`docs/herdr-buddy-SPEC.md` §2) are not built yet. Add a file for each when it lands, and update this list.
 
 - F07 the Agent status line.
-- F08 the settings view (rename, toggles, two-step Reset). Click-driven.

@@ -11,7 +11,7 @@ herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layou
 
 - There is one Herdr window, the one this session and the person work in. Isolation is untested: herdr-core's config lives outside the app home, so a second `HERDR_APP_HOME` would likely share the person's terminals. Treat the window as shared. Never launch bare `herdr-app`, and never quit, close, restart or signal the app or `hc`.
 - One installed copy at `~/.config/herdr-app/mods/herdr-buddy` serves every checkout. Runs are not parallel-safe across worktrees or agents: whoever synced last owns the panel. Doctor catches a copy that is not yours.
-- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons, clicking the Buddy, and what follows from them: the message line, a Reaction, the Wake label) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
+- No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons, clicking the Buddy, the settings view behind ⚙, and what follows from them: the message line, a Reaction, the Wake label, a rename or a toggle) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
 - The panel reads and writes the person's real Buddy in `shared("herdr-buddy.state.v1")`, saved in `shared.json`. Read that key as evidence; never write or reset it. A sync reloads the panel, and the reload writes the key once if it was absent or malformed.
 
 ## Launch
