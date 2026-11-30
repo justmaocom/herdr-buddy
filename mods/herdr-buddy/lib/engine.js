@@ -1,7 +1,7 @@
 import { ACTIONS, AWAY_CAP_MS, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
 import { levelOf } from "./model.js";
 
-const NEEDS = ["fullness", "happiness", "energy"];
+export const NEEDS = ["fullness", "happiness", "energy"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
 
 export function advanceTime(state, now) {
