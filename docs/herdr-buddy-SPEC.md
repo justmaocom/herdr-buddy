@@ -134,6 +134,7 @@ Each Badge cell gives the `badge` value, which is also the file name, and then t
 Use live metadata only: `spaces().find((s) => s.active)?.status ?? "none"`.
 
 - `done` means an agent finished while nobody was looking, and it turns `idle` once someone looks. Celebrating therefore lasts exactly as long as the space reports `done`; no event detection is needed and nothing repeats.
+  Measured on 2026-11-30 with Herdr 0.1.18: while nobody shows its tab, an agent whose program reports `idle` after `blocked` or `done` reads `done`. Showing that tab turns it `idle`.
 - Agent activity grants no XP.
 - With agent sync off, the Buddy ignores agents entirely: no agent Moods and no status line.
 - Never call `hc`, `exec` or the network, write to a terminal or read prompts.

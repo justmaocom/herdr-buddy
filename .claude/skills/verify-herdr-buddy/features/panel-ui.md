@@ -1,6 +1,6 @@
 # Panel UI
 
-The panel shows, top to bottom: a `Herdr Buddy` header with ⚙, the Pose with its Badge, the Buddy's name, Mood and Level, a message line, three labeled bars with numbers (Fullness, Happiness, Energy), an XP line (`Lv 1 · 0 XP`), and the Pet, Feed, Play and Sleep (or Wake) buttons. Clicking a button or the cat runs that care action. For 2 s the message line shows its Reaction (or `Level N!`), or why it was rejected. Colors follow the theme, and every state also has a text label.
+The panel shows, top to bottom: a `Herdr Buddy` header with ⚙, the Pose with its Badge, the Buddy's name, Mood and Level, a message line, three labeled bars with numbers (Fullness, Happiness, Energy), an XP line (`Lv 1 · 0 XP`), the Pet, Feed, Play and Sleep (or Wake) buttons, and, while Agent sync is on, the Agent status line (see [Agent status](./agent-status.md)). Clicking a button or the cat runs that care action. For 2 s the message line shows its Reaction (or `Level N!`), or why it was rejected. Colors follow the theme, and every state also has a text label.
 
 ## Sub-features
 

@@ -1,11 +1,12 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
-import { checking, settings, setShared, shared, theme, window } from "herdr";
+import { checking, settings, setShared, shared, spaces, theme, window } from "herdr";
 import { MINUTE_MS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
 import {
   ACTION_LABELS,
+  AGENT_STATUS_LINES,
   CANCEL,
   CONFIRM_RESET,
   DISCARD_NAME,
@@ -227,7 +228,9 @@ export default class Buddy extends View {
 
   panelBody(t, shown) {
     const { buddy } = shown;
-    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, null);
+    // With Agent sync off, agents are ignored entirely: spaces() is never read.
+    const agentStatus = shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
+    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
     const level = levelOf(buddy.xp);
     const side = this.width == null ? 160 : Math.max(1, this.width - 2 * PAD);
     const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
@@ -263,6 +266,9 @@ export default class Buddy extends View {
         .justify_center()
         .gap(8)
         .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+      ...(agentStatus
+        ? [div().id("agent-status").text_color(t.muted).text_center().child(AGENT_STATUS_LINES[agentStatus])]
+        : []),
     ];
   }
 

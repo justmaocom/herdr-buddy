@@ -41,6 +41,16 @@ test("every Reaction has its text, naming the Buddy", () => {
   assert.equal(strings.REACTIONS.play("Kuro"), "Kuro is playing");
 });
 
+test("every Agent status has its line, keyed by the status Herdr reports", () => {
+  assert.deepEqual(strings.AGENT_STATUS_LINES, {
+    working: "A coding agent is working",
+    blocked: "A coding agent needs you",
+    done: "A coding agent is done",
+    idle: "Coding agents are idle",
+    none: "No coding agents here",
+  });
+});
+
 test("every Need and care action has a label", () => {
   assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", happiness: "Happiness", energy: "Energy" });
   assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" });
