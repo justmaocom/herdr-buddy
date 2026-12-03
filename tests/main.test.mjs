@@ -65,7 +65,7 @@ globalThis.fake = {
   },
   checking: () => host.checking,
   window: () => (host.checking ? null : { visible: host.visible }),
-  settings: () => ({ zoom: 1 }),
+  settings: () => ({ zoom: host.zoom }),
   theme: () => ({}),
   spaces: () => {
     host.spaceReads++;
@@ -94,11 +94,12 @@ const { default: Buddy } = await import("../mods/herdr-buddy/main.js");
 const KEY = "herdr-buddy.state.v1";
 const T0 = 1_700_000_000_000;
 const MIN = 60_000;
-const POSE = (name) => `mods/herdr-buddy/assets/${name}.svg`;
+const POSE = (name) => `mods/herdr-buddy/assets/${name}.gif`;
+const STILL = (name) => `mods/herdr-buddy/assets/${name}.svg`;
 const BADGE = (name) => `mods/herdr-buddy/assets/badge/${name}.svg`;
 
 const reset = () => {
-  host = { store: {}, writes: [], checking: false, visible: true, spaces: [], spaceReads: 0 };
+  host = { store: {}, writes: [], checking: false, visible: true, spaces: [], spaceReads: 0, zoom: 1 };
 };
 
 beforeEach((t) => {
@@ -137,13 +138,16 @@ const byId = (tree, id) => nodes(tree).find((n) => n.calls.some(([m, v]) => m ==
 const arg = (node, method) => node.calls.find(([m]) => m === method)?.[1];
 const calls = (tree, method) => nodes(tree).flatMap((n) => n.calls.filter(([m]) => m === method));
 
+// The texts in order without the title and ⚙, which move with the panel's shape.
+const body = (tree) => texts(tree).filter((x) => !["Herdr Buddy", "Settings", "⚙"].includes(x));
+const poseImage = (tree) => nodes(byId(tree, "pose")).find((n) => n.kind === "image");
+
 const stage = (tree) => {
-  const pose = byId(tree, "pose");
-  const all = texts(tree);
+  const all = body(tree);
   return {
-    pose: nodes(pose).find((n) => n.kind === "image").arg,
-    badge: nodes(pose).find((n) => n.kind === "svg")?.arg ?? null,
-    lines: all.slice(all.indexOf("⚙") + 1, all.indexOf("Fullness")),
+    pose: poseImage(tree).arg,
+    badge: nodes(byId(tree, "pose")).find((n) => n.kind === "svg")?.arg ?? null,
+    lines: all.slice(0, all.indexOf("Fullness")),
   };
 };
 
@@ -154,12 +158,14 @@ const nameNote = (tree) => {
   return next === "Agent sync" ? null : next;
 };
 
-function open() {
+// A size, in window px, is reported before the first look; without one the panel has not been measured yet.
+function open(size) {
   const timers = [];
   const tasks = [];
   const cx = makeCx(timers, tasks);
   const view = new Buddy();
   view.init(undefined, cx);
+  if (size) arg(byId(view.render(cx), "root"), "on_size_change")(size, makeCx());
   const field = () => nodes(view.render(cx)).find((n) => n.kind === "Input").arg;
   return {
     view,
@@ -296,20 +302,77 @@ test("render writes nothing, even over a malformed value", () => {
   assert.equal(host.store[KEY], "junk");
 });
 
-test("a fresh Buddy shows the panel top to bottom, its Pose as wide as the panel allows", () => {
-  const p = open();
-  const tree = p.render();
-  assert.deepEqual(texts(tree), [
-    "Herdr Buddy", "⚙",
-    "Mochi", "Content", "Level 1",
-    "Fullness", "80", "Happiness", "80", "Energy", "80", "Lv 1 · 0 XP",
-    "Pet", "Feed", "Play", "Sleep",
-    "No coding agents here",
-  ]);
+const TALL = { width: 240, height: 600 };
+const PANEL = [
+  "Mochi", "Content", "Level 1",
+  "Fullness", "80", "Happiness", "80", "Energy", "80", "Lv 1 · 0 XP",
+  "Pet", "Feed", "Play", "Sleep",
+  "No coding agents here",
+];
+
+test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 128 px Pose", () => {
+  for (const size of [undefined, { width: 1200, height: 160 }]) {
+    const tree = open(size).render();
+    assert.deepEqual(texts(tree), [...PANEL, "⚙"]);
+    assert.equal(arg(poseImage(tree), "size"), 128);
+  }
+});
+
+test("in a tall panel, a fresh Buddy shows the column top to bottom under its title, with a 192 px Pose", () => {
+  const tree = open(TALL).render();
+  assert.deepEqual(texts(tree), ["Herdr Buddy", "⚙", ...PANEL]);
   assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Level 1"] });
-  arg(byId(tree, "root"), "on_size_change")({ width: 240, height: 600 }, p.cx);
-  const image = nodes(byId(p.render(), "pose")).find((n) => n.kind === "image");
-  assert.equal(arg(image, "size"), 240 - 2 * 16);
+  assert.equal(arg(poseImage(tree), "size"), 192);
+});
+
+test("the Pose is the largest multiple of 32 px that fits the panel's short side inside the padding, never under 32", () => {
+  for (const [width, height, zoom, side, wide] of [
+    [2560, 200, 1, 160, true],
+    [1200, 100, 1, 64, true],
+    [800, 40, 1, 32, true],
+    [2400, 320, 2, 128, true],
+    [360, 900, 1, 320, false],
+    [200, 800, 1, 160, false],
+    [300, 300, 1, 256, false],
+    [40, 600, 1, 32, false],
+  ]) {
+    reset();
+    host.zoom = zoom;
+    const tree = open({ width, height }).render();
+    assert.equal(arg(poseImage(tree), "size"), side, `${width}×${height} at zoom ${zoom}`);
+    assert.equal(texts(tree)[0] !== "Herdr Buddy", wide, `${width}×${height} at zoom ${zoom}`);
+  }
+});
+
+test("the Pose plays its .gif, and with Reduced motion shows the .svg still of the same Pose", () => {
+  for (const [buddy, pose] of [[{}, "idle"], [{ sleeping: true }, "sleep"], [{ fullness: 10 }, "sad"]]) {
+    for (const reducedMotion of [false, true]) {
+      reset();
+      host.store[KEY] = stored(buddy, { reducedMotion });
+      assert.equal(stage(open().render()).pose, (reducedMotion ? STILL : POSE)(pose));
+    }
+  }
+});
+
+test("nothing is animated by the mod: no element moves and the only timers are the minute tick and the message", () => {
+  for (const size of [undefined, TALL]) {
+    for (const reducedMotion of [false, true]) {
+      reset();
+      host.store[KEY] = stored({}, { reducedMotion });
+      const p = open(size);
+      p.click("pet");
+      const trees = [p.render()];
+      for (const id of ["settings", "reset"]) {
+        p.click(id);
+        trees.push(p.render());
+      }
+      for (const tree of trees) {
+        assert.deepEqual(["loop", "frames", "spin", "transition", "spring"].flatMap((m) => calls(tree, m)), []);
+      }
+      assert.deepEqual(p.timers.map(({ ms }) => ms), [MIN]);
+      assert.deepEqual(p.tasks.map(({ ms }) => ms), [2000]);
+    }
+  }
 });
 
 test("clicking the Buddy is Pet: same store, message, Pose and Badge as the Pet button", () => {
@@ -418,30 +481,13 @@ test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep c
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "wake")), ["Wake"]);
   assert.equal(byId(tree, "sleep"), undefined);
-  assert.deepEqual(texts(tree).slice(-5, -1), ["Pet", "Feed", "Play", "Wake"]);
+  assert.deepEqual(body(tree).slice(-5, -1), ["Pet", "Feed", "Play", "Wake"]);
   assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
   assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Level 1"] });
   p.click("wake");
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "sleep")), ["Sleep"]);
   assert.equal(byId(tree, "wake"), undefined);
-});
-
-test("the Pose bobs 2 px, slower asleep, and not at all with reduced motion", () => {
-  const loops = (state) => {
-    reset();
-    host.store[KEY] = state;
-    return calls(open().render(), "loop");
-  };
-  const awake = loops(stored());
-  assert.equal(awake.length, 1);
-  const [, property, { from, to, period }] = awake[0];
-  assert.deepEqual([property, from, to], ["top", 0, -2]);
-  const asleep = loops(stored({ sleeping: true }));
-  assert.equal(asleep.length, 1);
-  assert.ok(asleep[0][2].period > period);
-  assert.deepEqual(loops(stored({}, { reducedMotion: true })), []);
-  assert.deepEqual(loops(stored({ sleeping: true }, { reducedMotion: true })), []);
 });
 
 const space = (status, active = true) => ({ active, status });
@@ -467,7 +513,7 @@ test("each Agent status of the shown space gives its line, Mood, Pose and Badge"
     host.spaces = spaces;
     const tree = open().render();
     assert.deepEqual(agentSeen(tree), want);
-    assert.equal(texts(tree).at(-1), want.line);
+    assert.equal(body(tree).at(-1), want.line);
   }
 });
 
@@ -513,7 +559,7 @@ test("with Agent sync off, agents are ignored: no line, no agent Mood, and space
   const p = open();
   const tree = p.render();
   assert.deepEqual(agentSeen(tree), { line: null, mood: "Content", pose: POSE("idle"), badge: null });
-  assert.equal(texts(tree).at(-1), "Sleep");
+  assert.equal(body(tree).at(-1), "Sleep");
   p.click("settings");
   p.render();
   assert.equal(host.spaceReads, 0);
@@ -532,29 +578,33 @@ test("turning Agent sync off in settings hides the line and agent Mood, and turn
 });
 
 const SETTINGS_VIEW = [
-  "Settings", "⚙",
   "Name", "✓", "✕",
   "Agent sync", "On", "Freeze time", "Off", "Reduced motion", "Off",
   "Reset", "Done",
 ];
 
-test("⚙ swaps the panel body for settings and back, Done goes back too, and leaving gives up the keyboard", () => {
-  const p = open();
-  const panel = texts(p.render());
-  host.writes = [];
-  p.click("settings");
-  assert.deepEqual(texts(p.render()), SETTINGS_VIEW);
-  assert.equal(p.field().value(), "Mochi");
-  const field = p.field();
-  p.click("settings");
-  assert.deepEqual(texts(p.render()), panel);
-  assert.equal(field.blurs, 1);
-  p.click("settings");
-  p.click("done");
-  assert.deepEqual(texts(p.render()), panel);
-  assert.equal(field.blurs, 2);
-  assert.equal(host.writes.length, 0);
-});
+for (const [where, size, view] of [
+  ["in the strip", undefined, [...SETTINGS_VIEW, "⚙"]],
+  ["in a tall panel", TALL, ["Settings", "⚙", ...SETTINGS_VIEW]],
+]) {
+  test(`${where}, ⚙ swaps the panel body for settings and back, Done goes back too, and leaving gives up the keyboard`, () => {
+    const p = open(size);
+    const panel = texts(p.render());
+    host.writes = [];
+    p.click("settings");
+    assert.deepEqual(texts(p.render()), view);
+    assert.equal(p.field().value(), "Mochi");
+    const field = p.field();
+    p.click("settings");
+    assert.deepEqual(texts(p.render()), panel);
+    assert.equal(field.blurs, 1);
+    p.click("settings");
+    p.click("done");
+    assert.deepEqual(texts(p.render()), panel);
+    assert.equal(field.blurs, 2);
+    assert.equal(host.writes.length, 0);
+  });
+}
 
 test("Enter saves the trimmed name without moving time, shows it was saved and gives up the keyboard", (t) => {
   const p = open();
@@ -657,13 +707,13 @@ test("Agent sync and Reduced motion flip their stored setting and label, and lea
   assert.deepEqual(labels(), ["On", "Off"]);
 });
 
-test("Reduced motion from settings stops the bob, and turning it off brings it back", () => {
+test("Reduced motion from settings shows the still Pose, and turning it off brings the animation back", () => {
   const p = open();
   const flip = () => ["settings", "reducedMotion", "settings"].forEach(p.click);
   flip();
-  assert.deepEqual(calls(p.render(), "loop"), []);
+  assert.equal(stage(p.render()).pose, STILL("idle"));
   flip();
-  assert.equal(calls(p.render(), "loop").length, 1);
+  assert.equal(stage(p.render()).pose, POSE("idle"));
 });
 
 test("Freeze time holds the stored Needs, and time counts again only from when it is turned off", (t) => {
@@ -689,28 +739,30 @@ test("Freeze time holds the stored Needs, and time counts again only from when i
   assert.equal(host.store[KEY].buddy.fullness, frozen.buddy.fullness - 16 / 30);
 });
 
-test("Reset asks first: Cancel writes nothing, Confirm writes a fresh Buddy", (t) => {
-  host.store[KEY] = stored({ name: "Kuro", xp: 240 }, { reducedMotion: true });
-  const p = open();
-  p.click("settings");
-  p.type("");
-  p.enter();
-  host.writes = [];
-  p.click("reset");
-  assert.deepEqual(texts(p.render()).slice(-4), ["Reset Kuro? Everything starts over.", "Confirm reset", "Cancel", "Done"]);
-  assert.equal(byId(p.render(), "reset"), undefined);
-  p.click("cancel");
-  assert.deepEqual(texts(p.render()).slice(-2), ["Reset", "Done"]);
-  assert.equal(host.writes.length, 0);
-  t.mock.timers.setTime(T0 + 7 * MIN);
-  p.click("reset");
-  assert.equal(host.writes.length, 0);
-  p.click("confirm-reset");
-  assert.equal(host.writes.length, 1);
-  assert.deepEqual(host.store[KEY], createInitialState(T0 + 7 * MIN));
-  assert.equal(p.field().value(), "Mochi");
-  assert.deepEqual(texts(p.render()), SETTINGS_VIEW);
-});
+for (const [where, size] of [["in the strip", undefined], ["in a tall panel", TALL]]) {
+  test(`${where}, Reset asks first: Cancel writes nothing, Confirm writes a fresh Buddy`, (t) => {
+    host.store[KEY] = stored({ name: "Kuro", xp: 240 }, { reducedMotion: true });
+    const p = open(size);
+    p.click("settings");
+    p.type("");
+    p.enter();
+    host.writes = [];
+    p.click("reset");
+    assert.deepEqual(body(p.render()).slice(-4), ["Reset Kuro? Everything starts over.", "Confirm reset", "Cancel", "Done"]);
+    assert.equal(byId(p.render(), "reset"), undefined);
+    p.click("cancel");
+    assert.deepEqual(body(p.render()).slice(-2), ["Reset", "Done"]);
+    assert.equal(host.writes.length, 0);
+    t.mock.timers.setTime(T0 + 7 * MIN);
+    p.click("reset");
+    assert.equal(host.writes.length, 0);
+    p.click("confirm-reset");
+    assert.equal(host.writes.length, 1);
+    assert.deepEqual(host.store[KEY], createInitialState(T0 + 7 * MIN));
+    assert.equal(p.field().value(), "Mochi");
+    assert.deepEqual(body(p.render()), SETTINGS_VIEW);
+  });
+}
 
 test("leaving settings while Reset is armed disarms it", () => {
   const p = open();
