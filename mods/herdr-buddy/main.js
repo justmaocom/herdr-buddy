@@ -1,9 +1,10 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { MINUTE_MS, POSE_GRID } from "./lib/constants.js";
+import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
+import { ROAM_START, settleRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -38,9 +39,13 @@ const KEY = "herdr-buddy.state.v1";
 const ASSETS = "mods/herdr-buddy/assets";
 // svg() rasterizes at the drawn size, so a 9×9 Badge stays crisp only at multiples of 9.
 const BADGE = 27;
+// The ears fill the Pose's top corners, so the Badge hangs this far past its right edge.
+const BADGE_OUT = 18;
 // One line of 13 px text: the wide strip pins it so its blocks fit, and an empty message line keeps it.
 const LINE = "20px";
 const MESSAGE_MS = 2000;
+// A Buddy stopped mid-run glides to its spot this fast instead of jumping.
+const GLIDE_MS = 200;
 
 // Equal as stored, whatever the key order: applyAction appends lastActionAt keys in click order.
 const same = (a, b) =>
@@ -110,6 +115,11 @@ export default class Buddy extends View {
     this.messageTask = null;
     this.screen = "panel";
     this.nameNote = null;
+    // Roaming is view-local: render decides whether it may, and settles it when not.
+    this.roam = ROAM_START;
+    this.roams = false;
+    this.roamSince = 0;
+    this.cells = 0;
     if (checking()) return;
     this.nameInput = InputState.new();
     this.nameInput.on("submit", (_e, cx) => this.rename(cx));
@@ -123,6 +133,14 @@ export default class Buddy extends View {
       const now = Date.now();
       const next = tick(load(now), now);
       if (next) save(next);
+    });
+    cx.timer.every(ROAM_TICK_MS, (cx) => {
+      if (!this.roams) return;
+      const next = stepRoam(this.roam, this.cells, Math.random);
+      if (next === this.roam) return;
+      this.roam = next;
+      this.roamSince = Date.now();
+      cx.notify();
     });
   }
 
@@ -206,7 +224,14 @@ export default class Buddy extends View {
       .cursor_pointer()
       .on_click((_e, cx) => this.show(inSettings ? "panel" : "settings", cx))
       .child(SETTINGS_GLYPH);
-    const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side);
+    // With Agent sync off, agents are ignored entirely: spaces() is never read. Settings shows no Agent status.
+    const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
+    const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
+    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it roams only on the panel.
+    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && look.mood === "content";
+    // Whatever stopped it, or a yard that shrank under it, the Buddy sits at the spot nearest where it is drawn.
+    if (!this.roams || this.roam.at > this.cells) this.roam = settleRoam(this.roam, now - this.roamSince, this.cells);
+    const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
     return v_flex()
       .id("root")
       .size_full()
@@ -244,25 +269,53 @@ export default class Buddy extends View {
       );
   }
 
-  panelBody(t, shown, wide, side) {
+  panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
-    // With Agent sync off, agents are ignored entirely: spaces() is never read.
-    const agentStatus = shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
-    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
     const level = levelOf(buddy.xp);
     const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
+    const still = shown.settings.reducedMotion;
+    const { kind, at, from } = this.roam;
+    // Render settles a Buddy that may not roam, so only a roaming one runs or grooms.
+    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : pose;
+    const figure = div()
+      .id("pose")
+      .cursor_pointer()
+      .on_click((_e, cx) => this.press("pet", cx))
+      // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
+      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side))
+      .when(badge, (el) =>
+        el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-BADGE_OUT).text_color(t.accent)),
+      );
     return [
-      div()
-        .id("pose")
-        .relative()
-        .flex_none()
-        .cursor_pointer()
-        .on_click((_e, cx) => this.press("pet", cx))
-        // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
-        .child(image(`${ASSETS}/${pose}.${shown.settings.reducedMotion ? "svg" : "gif"}`).size(side))
-        .when(badge, (el) =>
-          el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(0).text_color(t.accent)),
-        ),
+      // The wide row's yard takes the width the other blocks leave, and the Buddy moves along it.
+      wide
+        ? div()
+            .id("yard")
+            .relative()
+            .flex_1()
+            .min_w(side)
+            .h(side)
+            // Whole Pose widths only, so the Buddy never stands half outside the yard.
+            .on_size_change((size, cx) => {
+              this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
+              cx.notify();
+            })
+            .child(
+              figure
+                .absolute()
+                .top(0)
+                .left(at * side)
+                // A run covers one Pose width per tick, the speed the walk cycle is drawn for.
+                .when(!still, (el) =>
+                  el.transition(
+                    "left",
+                    kind === "run"
+                      ? { duration: Math.abs(at - from) * ROAM_TICK_MS, easing: "linear" }
+                      : { duration: GLIDE_MS, easing: "ease-out" },
+                  ),
+                ),
+            )
+        : figure.relative().flex_none(),
       block(wide, 192)
         .gap(2)
         .when(!wide, (el) => el.items_center())
