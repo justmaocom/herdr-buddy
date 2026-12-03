@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // Crop the Buddy panel out of a `herdr-app shot` and report where the Pose is.
-// Usage: panel.mjs <shot.png> <panel-out.png> [panel-px=240]
+// Usage: panel.mjs <shot.png> <panel-out.png> [panel-px=160]
 // Prints JSON: scale (physical px per logical px), the panel strip and the Pose's
-// bounding box, both in logical px. The full shot holds the person's terminals;
-// keep only the crop as evidence.
+// bounding box, both in logical px, and `frame`, a hash of the Pose's pixels: a burst
+// of shots with more than one `frame` value caught the Pose moving. The full shot
+// holds the person's terminals; keep only the crop as evidence.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { inflateSync, deflateSync, crc32 } from "node:zlib";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [shot, out, pxArg = "240"] = process.argv.slice(2);
+const [shot, out, pxArg = "160"] = process.argv.slice(2);
 if (!shot || !out) {
-  console.error("usage: panel.mjs <shot.png> <panel-out.png> [panel-px=240]");
+  console.error("usage: panel.mjs <shot.png> <panel-out.png> [panel-px=160]");
   process.exit(2);
 }
 const panelPx = Number(pxArg);
@@ -46,9 +48,9 @@ function decode(buf) {
   return { w, h, px };
 }
 
-function crop({ w: iw, h, px }, x0, w) {
+function crop({ w, px }, y0, h) {
   const stride = w * 4, raw = Buffer.alloc(h * (stride + 1));
-  for (let y = 0; y < h; y++) px.copy(raw, y * (stride + 1) + 1, (y * iw + x0) * 4, (y * iw + x0 + w) * 4);
+  for (let y = 0; y < h; y++) px.copy(raw, y * (stride + 1) + 1, (y0 + y) * stride, (y0 + y + 1) * stride);
   const chunk = (type, data) => {
     const t = Buffer.from(type, "latin1"), len = Buffer.alloc(4), crc = Buffer.alloc(4);
     len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([t, data])));
@@ -64,8 +66,8 @@ const img = decode(readFileSync(shot));
 const [, , bw, bh] = JSON.parse(readFileSync(join(home, "window.json"), "utf8")).bounds;
 const scale = img.w / bw;
 if (Math.abs(img.h / bh - scale) > 0.01) throw new Error(`window.json ${bw}x${bh} does not match shot ${img.w}x${img.h}`);
-// shortcut: assumes the panel is the window's rightmost block (the buddy-dev dock) and zoom 1; Doctor checks zoom.
-const pw = Math.round(panelPx * scale), x0 = img.w - pw;
+// shortcut: assumes the panel is the full-width strip at the window's bottom (the buddy-dev dock) and zoom 1; Doctor checks both.
+const ph = Math.round(panelPx * scale), y0 = img.h - ph;
 
 // The Pose palette: every fill used by the repo's Pose art.
 const assets = join(repo, "mods/herdr-buddy/assets");
@@ -74,18 +76,22 @@ for (const f of readdirSync(assets).filter((f) => f.endsWith(".svg")))
   for (const m of readFileSync(join(assets, f), "utf8").matchAll(/fill="#([0-9a-fA-F]{6})"/g)) palette.add(m[1].toLowerCase());
 
 let l = Infinity, t = Infinity, r = -1, b = -1;
-for (let y = 0; y < img.h; y++)
-  for (let x = x0; x < img.w; x++) {
+for (let y = y0; y < img.h; y++)
+  for (let x = 0; x < img.w; x++) {
     const i = (y * img.w + x) * 4;
     const hex = ((img.px[i] << 16) | (img.px[i + 1] << 8) | img.px[i + 2]).toString(16).padStart(6, "0");
     if (palette.has(hex)) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   }
 
-writeFileSync(out, crop(img, x0, pw));
+const frame = createHash("sha1");
+for (let y = t; y <= b; y++) frame.update(img.px.subarray((y * img.w + l) * 4, (y * img.w + r + 1) * 4));
+
+writeFileSync(out, crop(img, y0, ph));
 const lg = (v) => Math.round((v / scale) * 10) / 10;
 console.log(JSON.stringify({
   scale,
-  panel: { left: lg(x0), width: panelPx },
-  pose: r < 0 ? null : { left: lg(l - x0), top: lg(t), width: lg(r - l + 1), height: lg(b - t + 1) },
+  panel: { top: lg(y0), height: panelPx },
+  pose: r < 0 ? null : { left: lg(l), top: lg(t - y0), width: lg(r - l + 1), height: lg(b - t + 1) },
+  frame: r < 0 ? null : frame.digest("hex").slice(0, 12),
   crop: out,
 }));
