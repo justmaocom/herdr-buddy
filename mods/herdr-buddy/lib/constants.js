@@ -6,6 +6,9 @@ const deepFreeze = (o) => {
 export const DEFAULT_NAME = "Mochi";
 export const NAME_MAX_CODE_POINTS = 24;
 
+// A Pose is drawn on a POSE_GRID × POSE_GRID grid of art pixels; the panel draws it at a multiple of this.
+export const POSE_GRID = 32;
+
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
 export const NEED_MAX = 100;
