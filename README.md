@@ -6,7 +6,7 @@ Your little coding companion. Herdr Buddy is a pixel-art cat that lives in a pan
 
 ## Install
 
-You need Herdr App 0.1.18 or later.
+Herdr Buddy was built and tested on Herdr App 0.1.18. Later versions are untested.
 
 Herdr docks the panel into the shown layout the first time it sees the mod folder. Herdr replaces its own layouts on every start, and a dock into one of them is untested. Show a layout of your own before you add the folder.
 
@@ -59,7 +59,7 @@ Four buttons under the cat care for it. A click on the cat is the same as **Pet*
 
 ### Idle CPU
 
-One measurement, with no target claimed. On 2026-12-03, Herdr App 0.1.18 ran on macOS 27.2 on a MacBook Pro with an Apple M2 Pro. Its window was in front and untouched, on a 2560 × 1440 display at 75 Hz. The Buddy was awake and the panel was 240 px wide.
+One measurement, with no target claimed. On 2026-12-03, Herdr App 0.1.18 ran on macOS 27.2 on a MacBook Pro with an Apple M2 Pro. Its window was on a 2560 × 1440 display at 75 Hz. The Buddy was awake and the panel was 240 px wide. Nothing drove the window during the run, but its other terminals kept running, and their activity is part of every number.
 
 `top -l 61 -s 1 -pid <Herdr pid> -stats pid,cpu` sampled the %CPU of the `Herdr` process once a second. That is the figure Activity Monitor shows, where 100% is one core. Five 60 s blocks with the mod off alternated with five blocks with it on. Off is the `main` layout, which has no Buddy block. On is the same layout with the Buddy docked.
 
@@ -68,7 +68,7 @@ One measurement, with no target claimed. On 2026-12-03, Herdr App 0.1.18 ran on 
 | Off | 12.9% | 8.4% to 17.6% |
 | On | 25.6% | 22.6% to 30.5% |
 
-The baseline drifted during the run, so compare each pair of minutes. In all five pairs, on was 11 to 16 points above off. Three more minutes with the panel hidden kept the mod's timers running but drew nothing, and they stayed close to off. The cost is in drawing the shown panel. The likely cause is the bob, which redraws the panel on every frame. Reduced motion stops the bob, but this run did not measure it.
+The off baseline drifted during the run, so compare each pair of minutes. In all five pairs, on was 11 to 16 points above off. Three more minutes with the panel hidden kept the mod's timers running but drew nothing, and they stayed close to off. The cost is in drawing the shown panel. The likely cause is the bob, which redraws the panel on every frame. Reduced motion stops the bob, but this run did not measure it.
 
 ## Develop
 
