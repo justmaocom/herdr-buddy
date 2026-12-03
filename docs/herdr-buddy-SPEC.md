@@ -283,5 +283,5 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 Still open:
 
 - whether 320 px keeps the Pose crisp on a 2× display, where a 360 px panel draws it at 656 physical px (M2);
-- where the first dock lands when the shown layout is a shipped one, as for a new user (#11);
+- where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 ships with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 ran at zoom 1, where both readings agree.
