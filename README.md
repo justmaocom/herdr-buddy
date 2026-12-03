@@ -55,11 +55,11 @@ Four buttons under the cat care for it. A click on the cat is the same as **Pet*
 - It stores one value under the key `herdr-buddy.state.v1` in Herdr's `shared.json`: the name, the three Needs, XP, whether the cat sleeps, four timestamps and the three settings. Other mods can read that key.
 - It has one 60 s timer, which does nothing while the Herdr window is not visible, and one 2 s timer after each care action to clear the message.
 - It writes on each accepted care action and setting change. While the window is visible, it also writes about every 20 to 30 minutes while the cat is awake, and every 2 minutes while it sleeps until Energy is full.
-- The bob is Herdr's native `.loop()` animation. **Reduced motion** turns it off.
+- The bob is Herdr's native `.loop()` animation, and it is where the idle CPU goes. **Reduced motion** turns it off.
 
 ### Idle CPU
 
-One measurement, with no target claimed. On 2026-12-03, Herdr App 0.1.18 ran on macOS 27.2 on a MacBook Pro with an Apple M2 Pro. Its window was on a 2560 × 1440 display at 75 Hz. The Buddy was awake and the panel was 240 px wide. Nothing drove the window during the run, but its other terminals kept running, and their activity is part of every number.
+No target is claimed. On 2026-12-03, Herdr App 0.1.18 ran on macOS 27.2 on a MacBook Pro with an Apple M2 Pro. Its window was on a 2560 × 1440 display at 75 Hz. The Buddy was awake and the panel was 240 px wide. Nothing drove the window during the run, but its other terminals kept running, and their activity is part of every number.
 
 `top -l 61 -s 1 -pid <Herdr pid> -stats pid,cpu` sampled the %CPU of the `Herdr` process once a second. That is the figure Activity Monitor shows, where 100% is one core. Five 60 s blocks with the mod off alternated with five blocks with it on. Off is the `main` layout, which has no Buddy block. On is the same layout with the Buddy docked.
 
@@ -68,7 +68,9 @@ One measurement, with no target claimed. On 2026-12-03, Herdr App 0.1.18 ran on 
 | Off | 12.9% | 8.4% to 17.6% |
 | On | 25.6% | 22.6% to 30.5% |
 
-The off baseline drifted during the run, so compare each pair of minutes. In all five pairs, on was 11 to 16 points above off. Three more minutes with the panel hidden kept the mod's timers running but drew nothing, and they stayed close to off. The cost is in drawing the shown panel. The likely cause is the bob, which redraws the panel on every frame. Reduced motion stops the bob, but this run did not measure it.
+The off baseline drifted during the run, so compare each pair of minutes. In all five pairs, on was 11 to 16 points above off. Three more minutes with the panel hidden kept the mod's timers running but drew nothing, and they stayed close to off. The cost is in drawing the shown panel.
+
+A second run, after a restart, used the same method with **Reduced motion** on. In its first three pairs, on and off differed by −0.2, 0.7 and 0.3 points, which is no measurable difference. The bob is the cost, and **Reduced motion** removes it. From the fourth pair on, Herdr fell to 0.8% on both sides. The window most likely stopped drawing, so those pairs do not count.
 
 ## Develop
 
