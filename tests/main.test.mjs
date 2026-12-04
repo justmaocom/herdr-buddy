@@ -848,6 +848,22 @@ test("in the strip, a Content Buddy runs along the yard facing its way, then gro
   assert.equal(host.writes.length, 0);
 });
 
+test("a Busy Buddy roams like a Content one, under its Badge, and a run carries on when the agents go idle", (t) => {
+  t.mock.method(Math, "random", script(0.5, 0.2));
+  host.spaces = [space("working")];
+  const p = open(undefined, YARD);
+  t.mock.timers.setTime(T0 + 1000);
+  assert.equal(p.tick(1000).notified, 1);
+  let tree = p.render();
+  assert.deepEqual({ ...spot(tree), glide: glide(tree) }, { pose: WALK("right"), at: 3, glide: RUN(3) });
+  assert.equal(stage(tree).badge, BADGE("working"));
+  host.spaces = [];
+  t.mock.timers.setTime(T0 + 2000);
+  tree = p.render();
+  assert.deepEqual({ ...spot(tree), glide: glide(tree) }, { pose: WALK("right"), at: 3, glide: RUN(3) });
+  assert.equal(stage(tree).badge, null);
+});
+
 test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts there, and roams on from there after", (t) => {
   t.mock.method(Math, "random", script(0.999999, 0));
   const p = open(undefined, YARD);
@@ -904,7 +920,7 @@ test("whatever stops a run, the Buddy stops at the nearest spot in its Mood's Po
   }
 });
 
-test("a Buddy in any Mood but Content, with Reduced motion on, in a tall panel, an inactive window or a yard with no room stays put", (t) => {
+test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall panel, an inactive window or a yard with no room stays put", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   for (const [why, pose, setup = () => {}, size = undefined, yardWidth = YARD] of [
     ["Reduced motion", STILL("idle"), () => (host.store[KEY] = stored({}, { reducedMotion: true }))],
@@ -919,7 +935,6 @@ test("a Buddy in any Mood but Content, with Reduced motion on, in a tall panel, 
     ["Sad", POSE("sad"), () => (host.store[KEY] = stored({ happiness: 10 }))],
     ["Curious", POSE("idle"), () => (host.spaces = [space("blocked")])],
     ["Celebrating", POSE("happy"), () => (host.spaces = [space("done")])],
-    ["Busy", POSE("idle"), () => (host.spaces = [space("working")])],
   ]) {
     reset();
     const p = open(size, yardWidth);

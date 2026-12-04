@@ -228,7 +228,8 @@ export default class Buddy extends View {
     const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
     const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
     // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it roams only on the panel.
-    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && look.mood === "content";
+    // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
+    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && (look.mood === "content" || look.mood === "busy");
     // Whatever stopped it, or a yard that shrank under it, the Buddy sits at the spot nearest where it is drawn.
     if (!this.roams || this.roam.at > this.cells) this.roam = settleRoam(this.roam, now - this.roamSince, this.cells);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
