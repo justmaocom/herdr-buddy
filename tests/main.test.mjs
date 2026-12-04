@@ -71,11 +71,21 @@ globalThis.fake = {
     host.spaceReads++;
     return host.spaces;
   },
+  props: () => host.props,
+  layout: () => host.layout,
+  run: (name, args) => {
+    host.runs.push([name, args]);
+    return null;
+  },
+  closeOverlay: (id) => {
+    host.closed.push(id);
+    return null;
+  },
 };
 const HOST_IMPORTS = {
   "gpui-kit": ["View", "div", "image", "svg"],
   "gpui-base": ["Input", "InputState", "Progress", "ProgressIndicator", "ProgressTrack", "h_flex", "v_flex"],
-  herdr: ["checking", "settings", "setShared", "shared", "spaces", "theme", "window"],
+  herdr: ["checking", "closeOverlay", "layout", "props", "run", "settings", "setShared", "shared", "spaces", "theme", "window"],
 };
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -99,7 +109,7 @@ const STILL = (name) => `mods/herdr-buddy/assets/${name}.svg`;
 const BADGE = (name) => `mods/herdr-buddy/assets/badge/${name}.svg`;
 
 const reset = () => {
-  host = { store: {}, writes: [], checking: false, visible: true, active: true, spaces: [], spaceReads: 0, zoom: 1 };
+  host = { store: {}, writes: [], checking: false, visible: true, active: true, spaces: [], spaceReads: 0, zoom: 1, props: null, layout: null, runs: [], closed: [] };
 };
 
 beforeEach((t) => {
@@ -241,9 +251,36 @@ test("while checking, init writes nothing and starts no timer", () => {
   assert.equal(timers.length, 0);
 });
 
-test("init starts the minute tick and the 1 s roam tick", () => {
+test("init starts the minute tick and the 1 s roam tick, and runs no command", () => {
   const { timers } = open();
   assert.deepEqual(timers.map((x) => x.ms), [MIN, 1000]);
+  assert.deepEqual(host.runs, []);
+});
+
+test("opened as an overlay, a copy hides or shows every Buddy block, closes itself, writes nothing and starts no timer", () => {
+  host.props = { overlay: "o1" };
+  host.layout = {
+    id: "r",
+    type: "column",
+    children: [
+      { id: "root", type: "row", children: [{ id: "main", type: "block" }, { id: "side", type: "block", content: { mod: "herdr-buddy" } }] },
+      { id: "files", type: "block", content: { mod: "files" } },
+      { id: "strip", type: "block", content: { mod: "herdr-buddy" } },
+    ],
+  };
+  const { timers } = open();
+  assert.deepEqual(host.runs, [["layout.toggle", { id: "side" }], ["layout.toggle", { id: "strip" }]]);
+  assert.deepEqual(host.closed, ["o1"]);
+  assert.equal(host.writes.length, 0);
+  assert.equal(timers.length, 0);
+});
+
+test("while checking, a copy with overlay props runs no command", () => {
+  host.checking = true;
+  host.props = { overlay: "o1" };
+  host.layout = { id: "strip", type: "block", content: { mod: "herdr-buddy" } };
+  open();
+  assert.deepEqual([host.runs, host.closed], [[], []]);
 });
 
 test("two copies ticking together write once per shown change", (t) => {

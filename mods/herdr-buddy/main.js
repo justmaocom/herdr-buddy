@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
-import { checking, settings, setShared, shared, spaces, theme, window } from "herdr";
+import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
 import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
@@ -60,6 +60,9 @@ const load = (now) => normalizeState(shared(KEY), now);
 const save = (state) => {
   if (!same(state, shared(KEY))) setShared(KEY, state);
 };
+
+// Every Buddy block in the shown layout.
+const docks = (node) => (node?.content?.mod === "herdr-buddy" ? [node] : (node?.children ?? []).flatMap(docks));
 
 const messageFor = ({ accepted, reason, reaction, leveledUp, state }) => {
   const { name, xp } = state.buddy;
@@ -121,6 +124,14 @@ export default class Buddy extends View {
     this.roamSince = 0;
     this.cells = 0;
     if (checking()) return;
+    // The key runs mod.open, which starts a copy as an overlay even while the panel is hidden, where a mod command reaches no copy.
+    // That copy hides or shows the panel and closes itself.
+    const overlay = props()?.overlay;
+    if (overlay) {
+      for (const { id } of docks(layout())) run("layout.toggle", { id });
+      closeOverlay(overlay);
+      return;
+    }
     this.nameInput = InputState.new();
     this.nameInput.on("submit", (_e, cx) => this.rename(cx));
     this.nameInput.on("change", (_e, cx) => {
