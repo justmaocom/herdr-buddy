@@ -1,11 +1,11 @@
 ---
 name: verify-herdr-buddy
-description: Drive the herdr-buddy mod in the person's running Herdr window (the docked right panel in the buddy-dev layout) and capture proof that a change works there, not only in `node --test`. Use after changing anything under mods/herdr-buddy/ (main.js, assets, lib wiring), or when asked to check the panel, the Pose, its size or its motion in the real app.
+description: Drive the herdr-buddy mod in the person's running Herdr window (the strip docked along the bottom of the buddy-dev layout) and capture proof that a change works there, not only in `node --test`. Use after changing anything under mods/herdr-buddy/ (main.js, assets, lib wiring), or when asked to check the panel, the Pose, its size, its animation or its roaming in the real app.
 ---
 
 # Verify herdr-buddy in the running app
 
-herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layout that draws the Buddy (see `GLOSSARY.md`). The surface is the panel inside the Herdr desktop window. The harness is the `herdr-app` CLI (`status`, `do`, `shot`, `check`) plus three scripts in this folder. Feature recipes are in [`features/README.md`](features/README.md).
+herdr-buddy is a Herdr mod: a strip docked along the bottom of the `buddy-dev` layout, across the full window width, that draws the Buddy (see `GLOSSARY.md`). The surface is the panel inside the Herdr desktop window. The harness is the `herdr-app` CLI (`status`, `do`, `shot`, `check`) plus three scripts in this folder. Feature recipes are in [`features/README.md`](features/README.md).
 
 ## Read this first: you are driving the person's own window
 
@@ -13,6 +13,7 @@ herdr-buddy is a Herdr mod: a panel docked on the right of the `buddy-dev` layou
 - One installed copy at `~/.config/herdr-app/mods/herdr-buddy` serves every checkout. Runs are not parallel-safe across worktrees or agents: whoever synced last owns the panel. Doctor catches a copy that is not yours.
 - No clicks. Herdr has no command that clicks inside a mod, and synthetic input needs an Accessibility grant the person has not given. Anything only a click reaches (today the care buttons, clicking the Buddy, the settings view behind ⚙, and what follows from them: the message line, a Reaction, the Wake label, a rename or a toggle) is reported as not verified, with that reason. Do not add mod commands or test hooks to reach it.
 - The panel reads and writes the person's real Buddy in `shared("herdr-buddy.state.v1")`, saved in `shared.json`. Read that key as evidence; never write or reset it. A sync reloads the panel, and the reload writes the key once if it was absent or malformed.
+- The Pose animates and the Buddy roams only while the Herdr window is the active window. Nothing here reports which window is active. Never bring Herdr to the front yourself, with `open`, `osascript` or anything else: ask the person.
 
 ## Launch
 
@@ -45,7 +46,7 @@ If `herdr-app status` fails, there is no window. Stop and ask the person to open
 .claude/skills/verify-herdr-buddy/doctor.mjs > "$RUN/doctor.json"; echo "doctor exit $?"; cat "$RUN/doctor.json"
 ```
 
-Read-only. It checks that the window answers, the shown layout is `buddy-dev`, zoom is 1, no window errors and no overlay, the Buddy block exists and is shown, and the installed copy matches this checkout by content. It prints `panel: {id, px, hidden}`. Keep that output: Cleanup restores it. Run Doctor before driving and whenever anything looks off. Exit 1 lists every failed check.
+Read-only. It checks that the window answers, the shown layout is `buddy-dev`, zoom is 1, no window errors and no overlay, the Buddy block exists, is the bottom strip (the last child of a root column) and is shown, and the installed copy matches this checkout by content. It prints `panel: {id, px, hidden}`, where `px` is the strip's height. Keep that output: Cleanup restores it. Run Doctor before driving and whenever anything looks off. Exit 1 lists every failed check. Measured with Herdr 0.1.18 on a 1× display at zoom 1, in runs on 2026-12-03 and 2026-12-04: against the bottom dock it exited 0 and printed `panel: {id, px: 172, hidden: false}`.
 
 ## Drive
 
@@ -53,7 +54,7 @@ Every action is an app command a person can also run from the palette (⌘⇧P).
 
 ```sh
 ID=$(.claude/skills/verify-herdr-buddy/doctor.mjs | node -e 'process.stdin.on("data",d=>console.log(JSON.parse(d).panel.id))')
-herdr-app do layout.resize --id "$ID" --px 200   # drag the panel edge
+herdr-app do layout.resize --id "$ID" --px 200   # drag the strip's top edge
 herdr-app do layout.hide --id "$ID"              # the layout's hide control
 herdr-app do layout.show --id "$ID"
 ```
@@ -67,7 +68,26 @@ herdr-app shot "$TMPSHOT/s.png" >/dev/null
 .claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/s.png" "$RUN/<name>.png" <panel px>
 ```
 
-`panel.mjs` crops the rightmost `<panel px>` (default 240) of the shot, which is the Buddy dock, and prints JSON in logical px: `scale` (2 on a Retina display), `panel`, and `pose` (the bounding box of pixels in the Pose palette, read from `mods/herdr-buddy/assets/*.svg`; `null` means no Pose drawn). The cat fills 18 of the 20 viewBox columns and 19 rows, and the Pose image is the panel width minus 32 (16 px padding each side). So a shown Pose has `pose.width ≈ 0.9 × (px − 32)` and `pose.height ≈ 0.95 × (px − 32)`, within 1 px. The sad Pose spans 18 rows (head lowered), so its height is `0.9 × (px − 32)`. Look at the crop too (Read the PNG): numbers do not show a wrong Pose or a missing label.
+`panel.mjs` crops the bottom `<panel px>` (default 160) of the shot, which is the Buddy strip, and prints JSON in logical px:
+
+- `scale` is 2 on a Retina display.
+- `panel` is `{top, height}`: where the crop starts, and the px you passed. It does not detect the strip, so pass the strip's real height.
+- `pose` is the bounding box of pixels in the Pose palette, read from `mods/herdr-buddy/assets/*.svg`. `left` counts from the window's left edge and `top` from the top of the crop. `null` means no Pose drawn.
+- `frame` is a hash of the pixels inside `pose`. Another frame of the Pose gives another value. The Badge's corner is inside the box too, and a Pose drawn between whole pixels while it slides may also change the hash, so back a change of `frame` with the crops.
+
+The Pose image is a square of `side` px: the largest multiple of 32 px that fits the strip's height minus 32. That is 128 px for every height from 160 to 191, and 160 px at 200. Each art pixel of the 32 × 32 grid is then a square of `side / 32` px, 4 px at 128. A Pose does not fill its grid. Its box in art pixels, derived from the grids in `scripts/art.mjs`, is:
+
+| Pose | Left | Top | Width | Height | Still (first frame) |
+| --- | --- | --- | --- | --- | --- |
+| idle | 1 | 3–4 | 31 | 28–29 | 1, 3, 31, 29 |
+| happy | 0–1 | 1–4 | 31–32 | 28–30 | 0, 2, 32, 30 |
+| sleep | 1 | 2–7 | 31 | 25–30 | 1, 2, 31, 30 |
+| sad | 1 | 6–7 | 31 | 25–26 | 1, 6, 31, 26 |
+| walk-right | 1 | 6–7 | 29 | 22–26 | none |
+| walk-left | 2 | 6–7 | 29 | 22–26 | none |
+| groom | 1 | 3 | 31 | 29 | none |
+
+A range covers every frame of the GIF. On spot `n`, `pose.left` is `16 + n × side + Left × side / 32`, and `pose.top` is `16 + Top × side / 32`. Recompute the table if the art changes. Measured with Herdr 0.1.18 on a 1× display at zoom 1, in runs on 2026-12-03 and 2026-12-04: with the sleep Pose in a 172 px strip of a 2560 px wide window, `panel.mjs` printed `panel: {top: 1238, height: 172}` and `pose: {left: 20, top: 24, width: 124, height: 120}`. That matches the sleep Pose's first frame on spot 0, at 4 px per art pixel. Look at the crop too (Read the PNG): numbers do not show a wrong Pose or a missing label.
 
 ## Evidence
 
@@ -93,7 +113,7 @@ Leave `$RUN`. Leave the installed copy as synced; the next run's Launch overwrit
 ## Helpers
 
 - `doctor.mjs`: the read-only check above. Honours `HERDR_APP_HOME`.
-- `panel.mjs <shot.png> <crop.png> [panel-px]`: crop the dock and locate the Pose. It reads `window.json` for the window's logical size and refuses a shot that does not match it. It assumes zoom 1 and the dock as the rightmost block, as in `buddy-dev`.
+- `panel.mjs <shot.png> <crop.png> [panel-px]`: crop the strip, locate the Pose and hash its pixels. It reads `window.json` for the window's logical size and refuses a shot that does not match it. It assumes zoom 1 and the strip as the window's bottom block, as in `buddy-dev`. Doctor checks both.
 
 - `agent-status.mjs <run dir> <tmp shot dir> <panel id>`: show a throwaway space, drive its reporter terminal through every Agent status, crop the panel at each step, then show the person's space again and close the throwaway one. See [`features/agent-status.md`](features/agent-status.md).
 
