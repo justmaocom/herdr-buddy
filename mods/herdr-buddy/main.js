@@ -107,6 +107,29 @@ const bar = (t, key, value, wide) =>
         ),
     );
 
+// The room behind the Buddy, one thing per spot, each at its share of the way along the yard, most wanted first:
+// the window over the bowls mid-yard, the litter box at the left, the cat tree at the right, then the rest between.
+const ROOM = [
+  ["window-bowls", 1 / 2], ["litter-box", 0], ["cat-tree", 1], ["scratcher", 1 / 4], ["boxes", 3 / 4],
+  ["plant", 1 / 8], ["bed", 3 / 8], ["lamp", 5 / 8], ["bookcase", 7 / 8],
+];
+// Spot 0 stays free when it can: the Buddy sits there after a reload and would hide what stands there.
+// A short yard leaves out the later of two things that land on one spot.
+const furnish = (cells) => {
+  const first = cells > 2 ? 1 : 0;
+  return ROOM.map(([name, share]) => [name, first + Math.round(share * (cells - first))]).filter(
+    ([, spot], i, all) => all.findIndex(([, s]) => s === spot) === i,
+  );
+};
+
+// The room's wall and floor are the theme's surface tinted warm, so they follow a light or a dark theme.
+const WARM = "#f0b27a";
+const WOOD = "#b0703c";
+const tint = (base, color, share) =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(base.slice(i, i + 2), 16) * (1 - share) + parseInt(color.slice(i, i + 2), 16) * share).toString(16).padStart(2, "0")).join("")}`;
+// Rows of the Pose's grid: the floor from row 26 to the bottom, under a baseboard on row 25, with a board seam on row 28.
+const band = (px, row, rows, color) => div().absolute().left(0).w_full().top(row * px).h(rows * px).bg(color);
+
 // A block fills the tall column; in the wide row it keeps a fixed width.
 const block = (wide, width) => (wide ? v_flex().w(width).flex_none() : v_flex().w_full());
 
@@ -312,6 +335,12 @@ export default class Buddy extends View {
               this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
               cx.notify();
             })
+            .bg(tint(t.surface, WARM, 0.12))
+            .child(band(side / POSE_GRID, 25, 1, tint(t.surface, WOOD, 0.75)))
+            .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
+            .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
+            // Drawn before the Buddy, so it passes in front.
+            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${name}.svg`).size(side).absolute().top(0).left(spot * side)))
             .child(
               figure
                 .absolute()

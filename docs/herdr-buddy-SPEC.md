@@ -41,6 +41,8 @@ These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGE
 
   `scripts/art.mjs` generates every Pose and Badge from ASCII grids. A Pose is a 32×32 base grid, named parts that each redraw one rectangle of it, and a timeline of frames `{ ms, parts?, shift? }`. The script draws each frame, encodes the GIF itself with no dependency, and writes the first frame of each Mood Pose as its still. The host decodes every GIF frame to a full bitmap, so the script refuses a Pose with more than 24 frames. That cap is a design rule from the size of a 320×320 RGBA frame, not a measured limit. Edit the grids and rerun the script, never the files in `assets/`.
 
+  The yard's room is nine stills from the same script, on the Pose's grid, at `assets/scene/<name>.svg`: `window-bowls` (a window over a food bowl and a water bowl), `litter-box`, `cat-tree`, `scratcher` (a cardboard scratching board under a framed picture), `boxes` (cardboard boxes), `plant` (under a wall clock), `bed` (a cat bed under a shelf), `lamp` and `bookcase`. Each stands on the grid's bottom row, where the Buddy stands. They use a palette of their own that shares no color with the Pose's, so `panel.mjs` in the verify skill still finds the Buddy by color in front of them, and like the Buddy they keep their own colors in every theme. The wall and floor behind them are not art: they are `theme().surface` mixed with a fixed warm color, so they turn dark in a dark theme and light in a light one. The wall is the surface with 12% of `#f0b27a`. The floor fills the grid's rows 26 to 31 with 45% of `#b0703c`, under a baseboard on row 25 at 75% and with a board seam on row 28 at 60%.
+
   A Badge is a one-color 9×9 SVG mask at `assets/badge/<badge>.svg`, named by the `badge` value of `deriveMood`. It is drawn with `svg()` and tinted from `theme()`, which keeps it readable in light and dark. Unlike `image()`, `svg()` rasterizes at the drawn size, so a Badge is drawn at a multiple of 9 px (27 or 36). Measured 2026-11-30 on Herdr 0.1.18 at 1×: 0% blended pixels at 27 and 36 px, 16–23% at 32 px. Text glyphs were rejected: they cover only 4 of the 10 Badges, render anti-aliased in the person's `ui_font`, and clash with the pixel art.
 - **Motion:** native only, and no timer drives it. A Pose moves through its GIF, which the host plays at each frame's delay, and only while the Herdr window is the active window (`window().active`). Otherwise the GIF holds its frame. A re-render does not restart a GIF, and showing a different file starts that file at its first frame. A roaming Buddy moves along the yard by one `.transition("left", policy)` on its absolutely placed Pose. The host tweens it natively. A re-render with the same target does not restart the tween. A policy given on the same render as a new target applies to that tween. The host works out where a tween in flight is by the easing of the newest policy, so the Pose keeps one easing, `linear`, for runs and glides alike. A new target then starts from the drawn position. No element animates by `loop`, `frames` or `spin`, and no JS animation loop is allowed.
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
@@ -62,7 +64,7 @@ The panel is wide when its width is greater than its height, otherwise tall. Unt
 
 A wide panel shows one row with no title, left to right:
 
-1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge.
+1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge. It is furnished as a room: the wall and floor from the theme (§3, Colors and art), and up to nine things, one per spot, each a Pose-sized still drawn behind the Buddy. Each thing has a share of the way along the yard, from the first spot it may use to the last, and stands on the spot nearest that share. In order of priority: the window over the bowls at 1/2, the litter box at 0, the cat tree at 1, the scratching board at 1/4, the boxes at 3/4, the plant at 1/8, the bed at 3/8, the lamp at 5/8 and the bookcase at 7/8. The first spot is 1 when the yard has four spots or more, and 0 otherwise: the Buddy sits on spot 0 after every reload and would hide whatever stood there. When two things land on one spot, the later one is left out, so a short yard keeps the window and bowls, then the litter box and the cat tree. A yard of 6 spots shows the first five, and all nine show from 10 spots on. From 7 to 9 spots the later things take turns as the yard widens: 8 spots show the lamp but not the bed or the bookcase, 9 show those two but not the lamp.
 2. The stage text, 192 px wide and left aligned: name, Mood text, Level, and a message line.
 3. Three labeled bars with numbers (Fullness, Happiness, Energy) and an XP line ("Lv 3 · 240 XP"), 240 px wide.
 4. Four buttons (Pet, Feed, Play, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
@@ -223,7 +225,7 @@ herdr-buddy/
   GLOSSARY.md
   docs/herdr-buddy-SPEC.md
   docs/adr/
-  scripts/art.mjs             # Pose grids, parts and timelines, Badge grids, GIF encoder; `node scripts/art.mjs` writes assets/
+  scripts/art.mjs             # Pose grids, parts and timelines, Badge and room grids, GIF encoder; `node scripts/art.mjs` writes assets/
   mods/herdr-buddy/
     mod.json
     main.js                   # View in both shapes, shared read/write, timers, agent status line, roaming
@@ -235,6 +237,7 @@ herdr-buddy/
       strings.js              # English UI text
     assets/                   # idle, happy, sleep and sad as .gif and .svg; walk-right.gif, walk-left.gif, groom.gif
       badge/                  # one 9×9 mask per Badge, named by deriveMood's badge value
+      scene/                  # the yard's room: nine stills, from window-bowls to bookcase
   tests/
     engine.test.mjs
     model.test.mjs
@@ -273,7 +276,7 @@ herdr-buddy/
 | T09 Recovery | Malformed fields, a non-object value and an empty key all load without a crash and are written once at `init`; nothing is written during `herdr-app check`. |
 | T10 Resource | No fast redraw timer. The 1 s roam tick re-renders only when a run or a pause starts. No network or exec. The idle measurement is recorded in README. |
 | T11 Roaming | The Buddy roams only when all five conditions in §5 hold. A run covers 1–5 spots at one spot per second and faces its way. A pause is a 4 s groom about one time in three, otherwise a 1–3 s sit. Whatever stops a run, the Buddy sits at the nearest spot in its Mood's Pose and later runs on from there. Clicking a running Buddy is Pet. A narrowing yard pulls the Buddy inside. Roaming writes nothing. In the running app, the walk GIF advances while the Pose moves. |
-| T12 Art | The committed assets equal `scripts/art.mjs` output. Every Mood Pose has a GIF and a still. Every GIF is 320×320, loops forever through its timeline in at most 24 frames of at least 60 ms each, and clears each frame before the next (disposal 2). Each still is the first frame of its GIF. |
+| T12 Art | The committed assets equal `scripts/art.mjs` output. Every Mood Pose has a GIF and a still. Every GIF is 320×320, loops forever through its timeline in at most 24 frames of at least 60 ms each, and clears each frame before the next (disposal 2). Each still is the first frame of its GIF. The room's stills stand on the bottom row and share no color with the Pose's. |
 | T13 Key | Opened as an overlay, a copy toggles every Buddy block, closes itself, writes nothing and starts no timer; a docked copy runs no command. In the running app, `mod.open` hides a shown panel and shows a hidden one, leaves no overlay open and keeps `focused_pane`. |
 
 ```sh

@@ -84,7 +84,7 @@ What a Content or Busy Buddy does by itself in a wide panel: it runs to another 
 _Avoid_: wandering, walking (alone), idle animation
 
 **Yard**:
-The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave.
+The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave. It is furnished as a room behind the Buddy: a warm wall and a wooden floor that follow the theme, and up to nine things, one per spot, such as the window over the food and water bowls, the litter box, the cat tree, a scratching board and cardboard boxes.
 _Avoid_: lane, ground
 
 **Spot**:

@@ -1,5 +1,6 @@
 import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { NEEDS, applyAction } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState, normalizeState } from "../mods/herdr-buddy/lib/model.js";
@@ -66,7 +67,7 @@ globalThis.fake = {
   checking: () => host.checking,
   window: () => (host.checking ? null : { visible: host.visible, active: host.active }),
   settings: () => ({ zoom: host.zoom }),
-  theme: () => ({}),
+  theme: () => ({ surface: host.surface }),
   spaces: () => {
     host.spaceReads++;
     return host.spaces;
@@ -109,7 +110,7 @@ const STILL = (name) => `mods/herdr-buddy/assets/${name}.svg`;
 const BADGE = (name) => `mods/herdr-buddy/assets/badge/${name}.svg`;
 
 const reset = () => {
-  host = { store: {}, writes: [], checking: false, visible: true, active: true, spaces: [], spaceReads: 0, zoom: 1, props: null, layout: null, runs: [], closed: [] };
+  host = { surface: "#1e1e2e", store: {}, writes: [], checking: false, visible: true, active: true, spaces: [], spaceReads: 0, zoom: 1, props: null, layout: null, runs: [], closed: [] };
 };
 
 beforeEach((t) => {
@@ -374,6 +375,51 @@ test("in a tall panel, a fresh Buddy shows the column top to bottom under its ti
   assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Level 1"] });
   assert.equal(arg(poseImage(tree), "size"), 192);
   assert.equal(byId(tree, "yard"), undefined);
+});
+
+// The room's things in the yard, in drawing order, as [name, spot].
+const room = (tree) =>
+  byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left") / SIDE]);
+
+test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, more between as the yard widens, all behind the Buddy", () => {
+  for (const [yardWidth, things] of [
+    [null, [["window-bowls", 0]]],
+    [2 * SIDE, [["window-bowls", 1], ["litter-box", 0]]],
+    [3 * SIDE, [["window-bowls", 1], ["litter-box", 0], ["cat-tree", 2]]],
+    [4 * SIDE, [["window-bowls", 2], ["litter-box", 1], ["cat-tree", 3]]],
+    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["scratcher", 2], ["boxes", 4]]],
+    [13 * SIDE + 50, [
+      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["scratcher", 4], ["boxes", 9],
+      ["plant", 2], ["bed", 5], ["lamp", 8], ["bookcase", 11],
+    ]],
+  ]) {
+    const tree = open(undefined, yardWidth).render();
+    assert.deepEqual(room(tree), things, `a yard ${yardWidth} px wide`);
+    const kids = byId(tree, "yard").kids;
+    assert.equal(kids.at(-1), byId(tree, "pose"), "the Buddy is drawn last, in front");
+    for (const n of kids.filter((n) => n.kind === "image")) {
+      assert.equal(arg(n, "size"), SIDE);
+      // A missing file draws an empty box with no error.
+      assert.ok(existsSync(new URL(`../${n.arg}`, import.meta.url)), n.arg);
+    }
+  }
+  assert.deepEqual(nodes(open(TALL).render()).filter((n) => n.kind === "image").map((n) => n.arg), [POSE("idle")], "a tall panel has no room");
+});
+
+test("the room's wall and floor are the theme's surface tinted warm: dark in a dark theme, light in a light one", () => {
+  const lightness = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0) / 3 / 255;
+  for (const [surface, dark] of [["#1e1e2e", true], ["#f7f5f2", false]]) {
+    host.surface = surface;
+    const yard = byId(open(undefined, YARD).render(), "yard");
+    // In rows of the Pose's grid, 4 px each in a 128 px yard: the baseboard, the floor, a board seam.
+    const bands = yard.kids.filter((n) => n.kind === "div" && !arg(n, "id"));
+    assert.deepEqual(bands.map((n) => [arg(n, "top") / 4, arg(n, "h") / 4]), [[25, 1], [26, 6], [28, 1]]);
+    for (const color of [arg(yard, "bg"), ...bands.map((n) => arg(n, "bg"))]) {
+      assert.match(color, /^#[0-9a-f]{6}$/);
+      assert.notEqual(color, surface);
+      assert.equal(lightness(color) < 0.5, dark, `${color} on ${surface}`);
+    }
+  }
 });
 
 test("the Pose is the largest multiple of 32 px that fits the panel's short side inside the padding, never under 32", () => {

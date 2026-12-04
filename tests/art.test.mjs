@@ -114,6 +114,16 @@ test("every still has the same frame and stands on the bottom row", () => {
   }
 });
 
+test("the room stands on the bottom row and shares no colour with the Buddy, so panel.mjs finds the Buddy in front of it", () => {
+  const svgs = (dir) => readdirSync(new URL(dir, ASSETS)).filter((f) => f.endsWith(".svg")).map((f) => read(`${dir}${f}`).toString());
+  const fills = (dir) => new Set(svgs(dir).flatMap((svg) => Array.from(svg.matchAll(/fill="(#[0-9a-f]{6})"/g), (m) => m[1])));
+  const room = svgs("scene/");
+  assert.ok(room.length);
+  for (const svg of room) assert.match(svg, new RegExp(`viewBox="0 0 ${POSE_GRID} ${POSE_GRID}" width="320" height="320"[\\s\\S]*<rect [^>]*y="${POSE_GRID - 1}"`));
+  const buddy = fills("");
+  assert.deepEqual([...fills("scene/")].filter((c) => buddy.has(c)), []);
+});
+
 test("every GIF loops forever through its timeline, and a still is its GIF's first frame", () => {
   for (const pose of POSES) {
     const { width, height, loop, frames, palette } = gif(pose);
