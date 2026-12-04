@@ -18,7 +18,7 @@ v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Pose
 
 | ID | Priority | Requirement |
 |---|---|---|
-| F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls. |
+| F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls; one key hides and reopens it. |
 | F02 | P0 | One Buddy per app home: an original pixel-art cat on a 32×32 grid, named Mochi by default. |
 | F03 | P0 | Care actions Pet, Feed, Play and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
 | F04 | P0 | Needs (fullness, happiness, energy), XP and derived Level. |
@@ -46,7 +46,8 @@ These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGE
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
 - **Storage:** one Buddy per app home under `shared("herdr-buddy.state.v1")` ([ADR 0002](adr/0002-version-in-storage-key.md)). `setShared` re-renders every mod in the window, so writes stay rare ([ADR 0001](adr/0001-time-by-derivation-rare-writes.md)). Other mods can read shared data, so store nothing sensitive. Read the latest value right before each mutation, never a cached snapshot. Never write in `render`. Never write while `checking()` is true. Two separate app processes are not a supported sync case: the host is last-write-wins.
 - **Lifetime:** a copy stays alive while its block is in the layout, shown or not, and its timers keep running. The minute timer therefore returns early unless `window()?.visible`. The 1 s roam tick returns early unless the copy's last render allowed roaming, which needs `window()?.active` (§5). The host re-renders a view when `window().active` changes. `window()` is null during `herdr-app check`. Both repeating timers start in `init` after the `checking()` guard, because `herdr-app check` prints a "stranded script tasks" warning when `init` registers a `cx.timer.every` during a check.
-- **Placement:** `mod.json` is `{"place":"bottom","size":160}`. The first time Herdr sees the folder, it docks one copy into the shown layout. It wraps the layout's root in a new column and adds the Buddy block as that column's last child. The block is a strip across the full window width at the very bottom, 160 logical px tall. In a personal layout (`buddy-dev`, cloned from `main`), the dock is written into that layout's own file. `seen.json` records the folder name, and Herdr never docks the folder again. After that, the layout decides. A dock that already exists, such as a v0.1.0 dock on the right, stays where its layout has it until the person moves the block in their layout file (README). A dock into a shipped layout is untested. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
+- **Placement:** `mod.json` is `{"place":"bottom","size":160,"overlay":{"kind":"window","frame":"none","width":1,"height":1}}`. `place` and `size` say where it first docks; `overlay` belongs to the key below. The first time Herdr sees the folder, it docks one copy into the shown layout. It wraps the layout's root in a new column and adds the Buddy block as that column's last child. The block is a strip across the full window width at the very bottom, 160 logical px tall. In a personal layout (`buddy-dev`, cloned from `main`), the dock is written into that layout's own file. `seen.json` records the folder name, and Herdr never docks the folder again. After that, the layout decides. A dock that already exists, such as a v0.1.0 dock on the right, stays where its layout has it until the person moves the block in their layout file (README). A dock into a shipped layout is untested. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
+- **Key:** the repo's `keys.json` binds `cmd-shift-b` to `mod.open:herdr-buddy` in `global`, and the person merges it into their own at install. `mod.open` starts a copy as the overlay `mod.json` describes, whatever the layout shows. A copy whose `props()?.overlay` is set runs `layout.toggle` on every block of `layout()` whose `content.mod` is `herdr-buddy`, calls `closeOverlay`, and returns from `init` before any write or timer. A mod command (`herdr-buddy.<command>` through `nextCommand()`) cannot do this: it reaches shown copies only, so it could hide the panel but never show it. A binding straight to `layout.toggle` cannot ship either, because Herdr generates the block's id at each dock. The overlay is a frameless 1 px `window`, the kind that takes no keyboard. Measured on 2026-12-04 with Herdr 0.1.20 (§11).
 - **Development:** before the mod folder first appears under `mods/`, run `herdr-app do layout.clone '{"name":"main","as":"buddy-dev"}'` so the first dock lands in a personal layout. A symlinked mod folder docks but never hot-reloads: Herdr does not see saves made through the link (M0). Develop in the repo and copy it over after each save:
 
   ```sh
@@ -84,7 +85,7 @@ Behavior:
 - **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi is too tired", "Ready in 12s".
 - **Messages:** an accepted action shows its Reaction on the same line. Crossing a level shows "Level N!" there; v0.1 adds no celebration Pose.
 - **Settings:** ⚙ swaps the panel body for a settings view: a name field (`InputState`), toggles for agent sync, Freeze time and reduced motion, Reset, and Done. Reset turns into "Confirm reset / Cancel" and acts only on Confirm. A wide panel shows them in its one row, with ⚙ last and no title. A tall panel shows them in the column under a "Settings" header. No overlay is used.
-- **Input:** no focus stealing and no sound. Only the name field takes the keyboard, and only when clicked.
+- **Input:** no focus stealing and no sound. Only the name field takes the keyboard, and only when clicked. One global key, ⌘⇧B, hides and shows the panel (§3, Key).
 - **Layout and theme:** a tall panel fits 200–360 px wide, and a narrower one stacks the buttons and scrolls. A wide panel fits the 160 px strip. Follow light and dark through `theme()`. Every state also has a text label, never color alone.
 
 ## 5. Game model
@@ -218,6 +219,7 @@ herdr-buddy/
   LICENSE                     # MIT
   RECIPE.md                   # gallery brief, written from the real files at M3
   preview.png                 # real screenshot at M3
+  keys.json                   # the one key, merged into the person's keys.json at install
   GLOSSARY.md
   docs/herdr-buddy-SPEC.md
   docs/adr/
@@ -251,7 +253,7 @@ herdr-buddy/
 
 ## 9. Security and performance
 
-- No network, no `exec`/`hc`, no terminal access and no telemetry. All art is original, generated in the repo by `scripts/art.mjs`.
+- No network, no `exec`/`hc`, no terminal access and no telemetry. The only command the mod runs is `layout.toggle` on its own blocks, from the key. All art is original, generated in the repo by `scripts/art.mjs`.
 - The only file write is the host-managed shared key. Never store credentials, prompts, output or project paths.
 - There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy may roam, and re-renders only when a run or a pause starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 20–30 min while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
 - README records one measurement: Activity Monitor CPU over 5 idle minutes with the mod on and off, plus the app version and hardware. It claims no numeric target.
@@ -266,12 +268,13 @@ herdr-buddy/
 | T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping, Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
 | T05 Persistence | Name, Needs, XP, sleep, settings and cooldowns survive restart, hot reload and a layout switch. |
 | T06 Multiple copies | Two copies ticking together advance time once and write at most once; sequential actions in different copies use the latest state. |
-| T07 Agent | All statuses plus `null` map to the right Mood and line; agent sync off ignores agents; no command is ever sent. |
+| T07 Agent | All statuses plus `null` map to the right Mood and line; agent sync off ignores agents; no command is ever sent to an agent or a terminal. |
 | T08 UI | Light and dark themes, the 160 px strip and tall panels 200 and 360 px wide, reduced motion showing the stills, settings in both shapes, rename validation and two-step reset, checked in the running app; focus is never stolen. |
 | T09 Recovery | Malformed fields, a non-object value and an empty key all load without a crash and are written once at `init`; nothing is written during `herdr-app check`. |
 | T10 Resource | No fast redraw timer. The 1 s roam tick re-renders only when a run or a pause starts. No network or exec. The idle measurement is recorded in README. |
 | T11 Roaming | The Buddy roams only when all five conditions in §5 hold. A run covers 1–5 spots at one spot per second and faces its way. A pause is a 4 s groom about one time in three, otherwise a 1–3 s sit. Whatever stops a run, the Buddy sits at the nearest spot in its Mood's Pose and later runs on from there. Clicking a running Buddy is Pet. A narrowing yard pulls the Buddy inside. Roaming writes nothing. In the running app, the walk GIF advances while the Pose moves. |
 | T12 Art | The committed assets equal `scripts/art.mjs` output. Every Mood Pose has a GIF and a still. Every GIF is 320×320, loops forever through its timeline in at most 24 frames of at least 60 ms each, and clears each frame before the next (disposal 2). Each still is the first frame of its GIF. |
+| T13 Key | Opened as an overlay, a copy toggles every Buddy block, closes itself, writes nothing and starts no timer; a docked copy runs no command. In the running app, `mod.open` hides a shown panel and shows a hidden one, leaves no overlay open and keeps `focused_pane`. |
 
 ```sh
 APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
@@ -344,6 +347,15 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 | A tall panel draws the new Buddy | Yes, with the v0.1.0 right-dock layout shown for a moment at 200, 224, 240, 352 and 360 px: the title row, a centered Pose of 160, 192, 192, 320 and 320 px, the lines, bars and buttons under it, and no roaming. At 224 and 352 px the Pose leaves 16 px on each side, and the panel's edge cut 2 px off the Badge. The Badge now hangs no farther than that edge, and a second look at both widths showed it whole. |
 | The Badge stays clear of the ears while the Buddy roams | Yes, for the working and pet Badges, on the walk, idle, groom and happy Poses. |
 
+The key's host checks ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `herdr-app do`. The person then pressed ⌘⇧B in that window and reported that it works.
+
+| Check | Result |
+|---|---|
+| A mod command reaches a hidden copy | No. `herdr-app do herdr-buddy.toggle` hid the shown panel, and with the panel hidden it answered `unknown command`, also 4 s later. |
+| `mod.open` opens a mod whose `mod.json` has `"place":"bottom"` and an `overlay` | Yes. |
+| `mod.open` hides a shown panel and shows a hidden one | Yes, by the layout's saved `hidden` after each of two runs. |
+| The overlay copy leaves the window as it was | `herdr-app status` listed no overlay and the same `focused_pane` after each run, with no errors. Whether the 1 px overlay shows for a frame was not looked for. |
+
 **M4 (later), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.
 
 ## 12. References
@@ -358,4 +370,5 @@ Still open:
 - where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 and v0.2.0 ship with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 and the 2026-12-03 checks ran at zoom 1, where both readings agree;
 - whether the host honors the 60 ms frame delays the happy Pose uses. What the walk loop showed on 2026-12-04 fits its 80 and 90 ms delays;
+- whether the key shows a hidden panel after a restart;
 - what a playing Pose costs in the active window (T10). The README's v0.1.0 numbers measured the bob, which is gone.
