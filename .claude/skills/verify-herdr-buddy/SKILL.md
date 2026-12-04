@@ -85,7 +85,7 @@ The Pose image is a square of `side` px: the largest multiple of 32 px that fits
 | sad | 1 | 6–7 | 31 | 25–26 | 1, 6, 31, 26 |
 | walk-right | 1 | 6–7 | 29 | 22–26 | none |
 | walk-left | 2 | 6–7 | 29 | 22–26 | none |
-| groom | 1 | 3 | 31 | 29 | none |
+| groom | 1 | 3–4 | 31 | 28–29 | none |
 
 A range covers every frame of the GIF. On spot `n`, `pose.left` is `16 + n × side + Left × side / 32`, and `pose.top` is `16 + Top × side / 32`. Recompute the table if the art changes. Measured with Herdr 0.1.18 on a 1× display at zoom 1, in runs on 2026-12-03 and 2026-12-04: with the sleep Pose in a 172 px strip of a 2560 px wide window, `panel.mjs` printed `panel: {top: 1238, height: 172}` and `pose: {left: 20, top: 24, width: 124, height: 120}`. That matches the sleep Pose's first frame on spot 0, at 4 px per art pixel. Look at the crop too (Read the PNG): numbers do not show a wrong Pose or a missing label.
 
