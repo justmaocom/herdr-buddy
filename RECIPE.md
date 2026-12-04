@@ -1,34 +1,50 @@
 # Herdr Buddy
 
-A pixel-art cat named Mochi lives in a panel docked on the right of the window. You pet it, feed it, play with it and put it to bed. Its three Needs drift down with time, care earns XP and Levels, and while Agent sync is on it reacts to what the coding agents in the shown space are doing. It only watches them and never sends anything to a terminal.
+A pixel-art cat named Mochi lives in a strip docked along the bottom of the window. You pet it, feed it, play with it and put it to bed. When nothing else is going on, it runs back and forth along the strip and sometimes stops to groom. Its three Needs drift down with time, care earns XP and Levels, and while Agent sync is on it reacts to what the coding agents in the shown space are doing. It only watches them and never sends anything to a terminal.
 
 ![Herdr Buddy](preview.png)
 
 ## What you see
 
-The panel is one column, 240 px wide by default and the full height of the window. It fits widths of 200 to 360 px. The buttons wrap in a narrow panel, and the panel scrolls when its content is taller than the window. The background is `theme().surface`. The content has 16 px of padding and 12 px between blocks. Text is 13 px in `theme().foreground`, and every muted line uses `theme().muted`. From top to bottom:
+Herdr docks the panel as a strip across the full width of the window at the very bottom, 160 px tall. The panel is wide when its width is greater than its height, otherwise tall, and the two shapes lay out differently. Until the first size report, it lays out as the 160 px strip. The background is `theme().surface`. The content has 16 px of padding. Text is 13 px in `theme().foreground`, and every muted line uses `theme().muted`. The panel scrolls when its content does not fit.
+
+The Pose is a square pixel-art cat at the largest whole multiple of 32 px that fits the panel's shorter side minus 32 px, never below 32. That is 128 px in the 160 px strip, and 160, 192 and 320 px in tall panels 200, 240 and 360 px wide. When the Mood has a Badge, a 27 px Badge tinted `theme().accent` sits at the Pose's top and hangs 18 px past its right edge, clear of the ears.
+
+A wide panel is one row with no title. Its blocks sit 24 px apart, aligned to the top, and every line is 20 px tall. On a narrow window the blocks wrap onto more rows. Left to right:
+
+1. The yard, as tall as the Pose. It takes all the width the other blocks leave, and at least one Pose width. The Pose stands in it at a spot.
+2. A 192 px block of four left-aligned lines, 2 px apart: the name in semibold, the Mood ("Content", "Busy" and so on) muted, "Level 3" muted, and the message line. The message line is empty unless a care action just happened.
+3. A 240 px block with three bars, 4 px apart, for Fullness, Happiness and Energy, then a muted line that reads "Lv 3 · 240 XP". Each bar is a row with the label on the left and the rounded value on the right, 2 px over a 6 px track (`raised`, radius 3) filled to the value in `accent`.
+4. A 256 px block with four buttons in a row that wraps, 8 px apart: Pet, Feed, Play and Sleep. Sleep reads Wake while the cat sleeps. While Agent sync is on, the muted Agent status line sits 12 px under the buttons.
+5. A muted ⚙ at the far right, at the top.
+
+A tall panel, such as a dock on the right, is one centered column with 12 px between blocks. From top to bottom:
 
 1. A header row with "Herdr Buddy" in semibold on the left and a muted ⚙ on the right.
-2. The Pose, a square pixel-art cat as wide as the panel minus 32 px (208 px at 240). When the Mood has a Badge, a 27 px Badge sits on the Pose's top right corner, tinted `theme().accent`.
-3. Four centered lines, 2 px apart: the name in semibold, the Mood ("Content", "Busy" and so on) muted, "Level 3" muted, and a 20 px message line. The message line is empty unless a care action just happened.
-4. Three bars, 8 px apart, for Fullness, Happiness and Energy. Each bar is a row with the label on the left and the rounded value on the right, over a 6 px track (`raised`, radius 3) filled to the value in `accent`. Under the bars, a muted line reads "Lv 3 · 240 XP".
-5. Four buttons in a centered row that wraps, 8 px apart: Pet, Feed, Play and Sleep. Sleep reads Wake while the cat sleeps. Each button has 12 px by 6 px of padding, radius 6, `raised` fill and `hover` fill under the pointer.
-6. While Agent sync is on, a muted, centered Agent status line: "A coding agent is working", "A coding agent needs you", "A coding agent is done", "Coding agents are idle" or "No coding agents here".
+2. The Pose.
+3. The same four lines, centered. The message line is 20 px tall.
+4. The same three bars, 8 px apart, with 4 px between each label row and its track, and the XP line under them.
+5. The four buttons in a centered row that wraps, 8 px apart.
+6. While Agent sync is on, the muted, centered Agent status line.
 
-The cat is a 20 by 20 grid in six colors: outline `#2b2130`, fur `#fbf1e1`, tan patches and paws `#e9c9a0`, inner ears `#f4a7b9`, nose `#e5788f` and cheeks `#f7c4c8`. It sits facing you with its tail curled up on the right. The four Poses share that body:
+Each button has 12 px by 6 px of padding, radius 6, `raised` fill and `hover` fill under the pointer. The Agent status line reads "A coding agent is working", "A coding agent needs you", "A coding agent is done", "Coding agents are idle" or "No coding agents here".
 
-- idle has open eyes, two 2 by 2 blocks.
-- happy has upturned arcs for eyes and an open mouth.
-- sleep has closed eyes, two flat lines.
-- sad sits one row lower, with brows over the eyes, a frown and the tail down.
+The cat is a 32 by 32 grid in ten colors: outline and eyes `#2b2130`, cream fur `#fbf1e1`, fur shadow `#ecd6bb`, tan patches `#e9c9a0`, dark tan stripes `#c98f5e`, inner ears and blush `#f4a7b9`, nose and tongue `#e5788f`, eye highlights `#ffffff`, sparkles `#e8a317`, and Zs and the tear `#5b9bd5`. Each of the four Mood Poses is an animated GIF that loops forever, plus an SVG still of its first frame. Both are 320 by 320 px with a transparent background.
+
+- idle sits facing you with its tail up on the right. It has 23 frames in an 8.4 s loop. It breathes, blinks (once as a double blink), swishes its tail, twitches an ear and glances sideways.
+- happy has 13 frames in a 1.4 s loop. It hops, lands with a squash, wags its tail and sparkles.
+- sleep has 14 frames in a 5 s loop. It lies as a loaf with closed eyes and breathes while Zs drift up, and an ear twitches once.
+- sad has 11 frames in a 6 s loop. Its ears droop. It sighs, blinks once slowly and sheds a tear.
+
+Three more Poses show only while the cat roams, as GIFs with no still. `walk-right.gif` shows the cat galloping in place, seen from the side, in six frames and a 500 ms loop, so one spot is two loops. `walk-left.gif` is its mirror image. `groom.gif` shows the cat sitting where idle sits. It lifts a front paw, licks it, wipes a cheek and puts it back, in 17 frames and a loop of exactly 2000 ms.
 
 A Badge is a 9 by 9 one-color mark. There are ten: a heart (pet), a fish (feed), a ball of yarn (play), "Zz" (sleep), a fish bone (fullness), a low battery (energy), a broken heart (happiness), "?" (blocked), "✓" (done) and a gear (working).
 
-The ⚙ swaps the panel body for a settings view, and the header reads "Settings". The ⚙ or the **Done** button at the bottom goes back. From top to bottom:
+The ⚙ swaps the panel body for a settings view. The ⚙ or the **Done** button goes back. A wide panel shows the settings in its one row with no title: a 256 px name block, a 200 px block with the three setting rows, a 256 px block with **Reset**, then **Done** and ⚙. A tall panel shows them in its column under a header that reads "Settings". In order:
 
 1. A muted "Name" label over a row with a 32 px text field (radius 6, `border` outline, `background` fill) and two small buttons, ✓ (tooltip "Save name") and ✕ (tooltip "Discard changes").
 2. A 20 px note line: "Name saved", "Enter a name", "No control characters" or "24 characters at most".
-3. Three rows with a label on the left and an On or Off button on the right: Agent sync, Freeze time and Reduced motion.
+3. Three rows, 12 px apart, with a label on the left and an On or Off button on the right: Agent sync, Freeze time and Reduced motion.
 4. A **Reset** button. It turns into "Reset Mochi? Everything starts over." with **Confirm reset** and **Cancel** under it.
 5. A **Done** button.
 
@@ -63,22 +79,32 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
 
 - The Agent status is the status Herdr reports for the shown space, the most urgent of its coding agents. Herdr reports done when an agent finishes in a tab nobody is looking at, and turns it idle once you show that tab. Celebrating therefore lasts until you look. Switching spaces changes the line at once. The line stays while the cat sleeps.
 - With Agent sync off, the cat ignores coding agents: no agent Moods and no line.
-- The Pose bobs 2 px up and back, once every 1.6 s while awake and every 3.2 s while asleep. Reduced motion stops it. Nothing else moves.
+- Each Pose's GIF loops by itself. Herdr plays a GIF only while its window is the active window and holds the frame otherwise. Reduced motion shows the still of the same Pose instead, keeps the cat in place and adds no `transition`.
 - There are no keys. Only the name field takes the keyboard, and only after you click it. Enter or ✓ saves a valid name. ✕ puts back the stored name. A name is 1 to 24 characters after trimming, with no control characters.
 - **Reset** asks first. **Confirm reset** brings back a new Mochi with default settings. **Cancel** or leaving the settings view keeps everything.
 - The Buddy belongs to the app home. Every copy of the panel shows the same one, and it comes back after a restart, a reload or a layout switch.
 
+The cat roams only while all five of these hold: the panel is wide, it shows the cat and not the settings, Reduced motion is off, the Herdr window is the active window, and the Mood is Content or Busy. Each copy of the panel roams on its own, and roaming is never stored.
+
+- The spots are whole Pose widths along the yard, numbered from 0 at its left edge. A yard W px wide has spots 0 to floor(W / Pose side) − 1. In a yard narrower than two Pose widths, the cat sits at spot 0.
+- The cat runs, then pauses, then runs again, starting with a run. A run goes to any other spot at most 5 away, each as likely, at one spot per second. It shows `walk-right.gif` or `walk-left.gif` for its direction.
+- A pause is a 4 s groom showing `groom.gif` one time in three. Otherwise it is a sit of 1, 2 or 3 s, each as likely, showing the idle Pose.
+- Roaming stops the moment any condition fails: a Pet lands, the cat falls asleep, a Need drops to 20 or less, an agent finishes or needs you, settings opens, the window loses focus, or Reduced motion goes on. A running cat then stops at the spot nearest where it is drawn and glides there in 200 ms, or moves there at once with Reduced motion on. A grooming cat sits where it is.
+- The stopped cat shows its Mood's Pose at its spot. A Reaction therefore plays where the cat is, and a click on a running cat is Pet.
+- When roaming is allowed again, the cat runs on from that spot at the next tick. If the yard narrows past its spot, it moves to the last spot that still fits.
+
 ## Built from
 
-- `mods/herdr-buddy/mod.json` is `{"place":"right","size":240}`. There is no layout file, no `keys.json` and no props. The mod uses no shipped mods.
-- `main.js` exports a `View` named `Buddy` with `init` and `render`. It imports only these:
+- `mods/herdr-buddy/mod.json` is `{"place":"bottom","size":160}`. There is no layout file, no `keys.json` and no props. The mod uses no shipped mods.
+- `main.js` exports a `View` named `Buddy` with `init` and `render`. Besides its own `lib/` modules, it imports only these:
   - `View`, `div`, `image` and `svg` from `gpui-kit`.
   - `Input`, `InputState`, `Progress`, `ProgressIndicator`, `ProgressTrack`, `h_flex` and `v_flex` from `gpui-base`.
   - `checking`, `settings`, `setShared`, `shared`, `spaces`, `theme` and `window` from `herdr`.
 - `lib/` holds the rules as pure functions that never import `herdr`, so `node --test` runs them as they are:
   - `model.js` has `createInitialState(now)`, `normalizeState(raw, now)`, `validateName` and `levelOf`.
   - `engine.js` has `advanceTime`, `tick`, `setFreezeTime`, `applyAction`, `needsChanged` and `deriveMood`.
-  - `constants.js` has the numbers. `strings.js` has every English string.
+  - `roam.js` has `ROAM_START`, `stepRoam(roam, cells, random)` and `settleRoam(roam, ms, cells)`. A roam is `{ kind, at, from, steps }`. `kind` is `"sit"`, `"run"` or `"groom"`, `at` is the spot the cat is at or runs to, `from` is the spot a run started at, and `steps` counts the ticks left. `ROAM_START` is a one-tick sit at spot 0, and `cells` is the highest spot. `stepRoam` advances one tick. When nothing a person sees changes, it lowers `steps` in place and returns the same object. `settleRoam` turns a run stopped `ms` after it began into a sit at the spot nearest where it is drawn, never past `cells`, and a groom into a sit on its spot.
+  - `constants.js` has the numbers, among them `POSE_GRID` 32, `ROAM_TICK_MS` 1000, `LONGEST_RUN` 5, `SHORTEST_SIT` 1, `LONGEST_SIT` 3, `GROOM_TICKS` 4 and `GROOM_CHANCE` 1/3. `strings.js` has every English string.
 - The state is one key, `shared("herdr-buddy.state.v1")`:
 
   ```ts
@@ -86,24 +112,32 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
     settings: { agentSync: true, freezeTime: false, reducedMotion: false } }
   ```
 
-  Needs are stored as fractions and shown rounded. Times are Unix ms. Level, Mood, the Reaction and the Agent status are never stored.
-- `render` shows `advanceTime(stored, now)` and never writes. `init` writes the normalized state once if it differs from the stored one, which also starts a new Buddy's clock. `cx.timer.every(60000)` returns early unless `window()?.visible`, and otherwise writes `tick(...)` when a rounded Need changed. A care action reads the latest state, applies `applyAction`, writes only when accepted, and starts `cx.timer.after(2000)` to clear the message.
+  Needs are stored as fractions and shown rounded. Times are Unix ms. Level, Mood, the Reaction, the Agent status and roaming are never stored.
+- `render` shows `advanceTime(stored, now)` and never writes. `init` writes the normalized state once if it differs from the stored one, which also starts a new Buddy's clock. After the `checking()` guard, `init` starts two timers. `cx.timer.every(60000)` returns early unless `window()?.visible`, and otherwise writes `tick(...)` when a rounded Need changed. `cx.timer.every(1000)` returns early unless the last render allowed roaming. Otherwise it calls `stepRoam(roam, cells, Math.random)`, and for a new object it notes the time and re-renders. A care action reads the latest state, applies `applyAction`, writes only when accepted, and starts `cx.timer.after(2000)` to clear the message.
 - The Agent status is `spaces().find((s) => s.active)?.status ?? "none"`, read in `render` only while Agent sync is on. There is no `agents()` call and no polling. Herdr re-renders the mod when `spaces()` changes.
-- The root `v_flex` has `.on_size_change`, which stores `size.width / settings().zoom`. The Pose side is that width minus 32.
-- The bob is `.loop("top", { from: 0, to: -2, period })` on the Pose's container, with `period` 1600 or 3200.
-- The art is generated. `scripts/art.mjs` turns ASCII grids into `assets/idle.svg`, `happy.svg`, `sleep.svg` and `sad.svg`, drawn with `image()`, and the ten masks in `assets/badge/`, drawn with `svg()`.
+- The root `v_flex` has `.on_size_change`, which stores the width and height, each divided by `settings().zoom`. Until the first report, the size is `{ width: Infinity, height: 160 }`. The panel is wide when the width is greater than the height. The Pose side is `max(1, floor((shorter side − 32) / 32)) × 32`.
+- Each render decides whether the cat may roam, from the five conditions above. When it may not, or when its spot is past `cells`, `render` replaces the roam with `settleRoam(roam, now − start, cells)`, where `start` is when the current run, sit or groom began. The file drawn is `walk-right.gif` or `walk-left.gif` during a run, `groom.gif` during a groom, and otherwise the Mood's Pose: `<pose>.gif`, or `<pose>.svg` with Reduced motion on.
+- In a wide panel the yard is a `relative` `div` with `flex_1`, `min_w(side)` and `h(side)`. Its own `.on_size_change` sets `cells` to `max(0, floor(width / zoom / side) − 1)`. The Pose's container sits in it with `absolute`, `top(0)` and `left(at × side)`. With Reduced motion off, the container carries `.transition("left", policy)`, with `{ duration: |at − from| × 1000, easing: "linear" }` during a run and `{ duration: 200, easing: "ease-out" }` otherwise. In a tall panel the container is `relative` and `flex_none` in the column, with no transition. No element uses `loop`, `frames` or `spin`.
+- The art is generated. `scripts/art.mjs` holds the palette, a grid of `.` and `#` for each of the ten Badges, and for each Pose a 32-row base grid, named parts and a timeline. The base uses one character per color and `.` for transparent. A part redraws one rectangle of the grid at its `x` and `y`, and `_` in a part keeps the pixel under it. A frame is `{ ms, parts?, shift? }`: the base with its parts drawn in order, then the rows `shift.rows` moved by `shift.dy`. Every `ms` is a multiple of 10 and at least 60, and the script refuses a Pose with more than 24 frames. A Pose with `still: false` gets no SVG, and one with `mirror` also writes its frames flipped under that name.
+- The script's own GIF encoder, with no dependency, writes each GIF at 320 by 320 px: one global color table with entry 0 transparent, every frame whole and cleared before the next (disposal 2), and a NETSCAPE block that loops forever. It writes the first frame of each Mood Pose as the SVG still: `<rect>` runs with `viewBox="0 0 32 32"`, `width` and `height` 320, and `shape-rendering="crispEdges"`. `image()` draws the GIFs and stills. The ten Badges are SVG masks in `assets/badge/`, drawn with `svg()`.
 - No network, no `exec`, no `hc` and no terminal reads or writes. The only write is the shared key.
 
 ## Watch out
 
-- `image()` rasterizes an SVG near its own `width` and `height`, then resamples the bitmap. A Pose keeps `viewBox="0 0 20 20"` with `width` and `height` 320 and `shape-rendering="crispEdges"`. At 20 the cat blurs. The 320 px Poses were crisp at 200, 240 and 360 px on a 1× display. A 2× display is unchecked.
+- `image()` rasterizes an SVG near its own `width` and `height`, and it resamples every bitmap bilinearly to the drawn size. On a 1× display, a 20 px GIF drawn at 120 px blurred, and a 320 px one stayed crisp. A 2× display is unchecked.
+- `image()` plays an animated GIF or WebP at each frame's delay. An APNG shows only its first frame. Delays of 200 and 400 ms were timed. The 60 to 90 ms delays the Poses use were not.
+- An animated image plays only while the Herdr window is the active window (`window().active`), and holds its frame otherwise. A re-render does not restart it. Showing a different file starts that file at its first frame.
+- The host decodes every GIF frame to a full bitmap. Keep a Pose at 24 frames or fewer.
+- `.transition("left", policy)` on an absolute element tweens natively and linearly. A re-render with the same target does not restart it. A new target mid-flight continues from the drawn position. A policy given on the same render as a new target applies to that tween. The tween keeps running while the window is not active. Whether a walk GIF advances while its container moves is unchecked.
+- Herdr re-renders a view when `window().active` changes, so `render` sees the window lose focus and stops roaming.
+- `herdr-app check` prints a "stranded script tasks" warning when `init` registers a `cx.timer.every` during a check. Start every `cx.timer.every` after the `checking()` guard.
 - `svg()` rasterizes at the drawn size and tints only an SVG with no `fill` of its own. The Badges set no fill and are drawn at 27 px, a multiple of 9. At 32 px, 16 to 23% of a Badge's pixels blur.
 - `herdr-app check` passes when an image path is missing (Herdr draws an empty box) and when `on_size_change` throws. Look at the panel in the running window.
 - `setShared` re-renders every mod in the window. Skip a write equal to the stored value, comparing by content because `lastActionAt` keys come in click order. Never write in `render`, and never while `checking()` is true.
 - Several copies of the panel can be alive at once, and a hidden copy keeps its timers. Read the stored value right before each change, never a cached copy. That is why the minute timer checks `window()?.visible`, which is null under `herdr-app check`.
 - Time math: cap elapsed time at 8 hours and count a negative elapsed time, after the clock moves back, as 0. When the cap applies, set `lastUpdatedAt` to now. Otherwise move it forward by whole minutes, so the partial minute carries over. A cooldown stamp in the future counts as no cooldown.
-- `main.js` divides the reported width by `settings().zoom`, as Herdr's `picker` mod does, while Herdr's guide calls the size logical px. Both readings agree at zoom 1. Other zooms are unchecked.
-- Herdr docks the panel into the shown layout the first time it sees the folder, then records the folder in `seen.json`. The build was only tested with a personal layout shown, a `layout.clone` of `main`. Herdr replaces its shipped layouts on every start, and a dock into one is untested.
+- `main.js` divides every reported size by `settings().zoom`, as Herdr's `picker` mod does, while Herdr's guide calls the size logical px. Both readings agree at zoom 1. Other zooms are unchecked.
+- Herdr docks the panel into the shown layout the first time it sees the folder, then records the folder in `seen.json` and never docks it again. With `"place":"bottom"`, it wraps the layout's root in a new column and adds the Buddy block as that column's last child. A dock that already exists, such as a v0.1.0 dock on the right, stays where it is. The build was only tested with a personal layout shown, a `layout.clone` of `main`. Herdr replaces its shipped layouts on every start, and a dock into one is untested.
 - A symlinked mod folder docks but never reloads on save. Copy the folder with `rsync` after each save.
 - `herdr-app check` writes `jsconfig.json` and `gpui-kit.d.ts` into the mod folder. Keep them out of git.
 - Other mods can read the shared key, so it holds only the name, numbers and settings. Two app processes on one home overwrite each other's writes.
@@ -111,10 +145,12 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
 ## Done when
 
 - `herdr-app check ~/.config/herdr-app/mods/herdr-buddy` passes, and `node --test` passes in the repo.
-- With a personal layout shown, adding the folder docks the panel on the right at 240 px, full height, right of the work column. No other layout file changes.
-- At 200, 240 and 360 px, the cat is crisp, about 0.9 × (width − 32) wide, and no text is cut off.
+- With a personal layout shown, adding the folder docks the panel as a 160 px strip across the full width at the bottom of the window. No other layout file changes.
+- In the strip, the panel is one row with a 128 px Pose and ⚙ at the far right, and no text is cut off. In tall panels 200, 240 and 360 px wide, the Pose is 160, 192 and 320 px, and no text is cut off. The cat is crisp in both shapes.
+- While the window is active, each Pose moves: idle breathes and blinks, happy hops, sleep breathes under drifting Zs, and sad sheds a tear.
+- In the strip, with the window active and the Mood Content or Busy, the cat runs along the yard facing its way, then sits or grooms where it stops. Pet on a running cat stops it at the nearest spot, and the Reaction plays there.
 - Pet shows "Mochi purrs ♥" and the heart Badge for 2 s. Pet again within 5 s shows "Ready in 5s" or less.
 - Sleep shows the sleep Pose with "Zz", the button reads Wake, and Feed shows "Mochi is asleep".
 - While a coding agent works in the shown space, the line reads "A coding agent is working" and the Badge is the gear. Agent sync Off removes both.
-- Reduced motion On stops the bob.
+- Reduced motion On shows the still of the same Pose and keeps the cat in place.
 - A new name, the Needs, XP and all three settings come back after a reload, a layout switch and a restart.

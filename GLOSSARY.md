@@ -62,12 +62,34 @@ The Mood when nothing else applies.
 _Avoid_: idle (that is an Agent status)
 
 **Pose**:
-The drawing of the Buddy that is shown.
-_Avoid_: sprite, frame, art state
+The drawing of the Buddy that is shown: an animated drawing that loops through its frames. The four Mood Poses (idle, happy, sleep and sad) each also have a still of their first frame, shown while Reduced motion is on. The walk and groom Poses show only while the Buddy roams and have no still.
+_Avoid_: sprite, frame (one picture inside a Pose), art state
 
 **Badge**:
 The small mark beside the Pose that names the specific Reaction, Need or Agent status behind it.
 _Avoid_: icon, emoji
+
+**Wide panel**:
+A panel wider than it is tall, such as the strip Herdr docks along the bottom of the window. It lays out as one row. The Buddy roams only in a wide panel.
+_Avoid_: horizontal, landscape
+
+**Tall panel**:
+A panel at least as tall as it is wide, such as a dock on the right. It lays out as one column under a title.
+_Avoid_: vertical, sidebar
+
+## Roaming
+
+**Roaming**:
+What a Content or Busy Buddy does by itself in a wide panel: it runs to another spot in the yard, then pauses to sit or groom, again and again. Each copy of the panel roams on its own, and nothing about it is stored.
+_Avoid_: wandering, walking (alone), idle animation
+
+**Yard**:
+The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave.
+_Avoid_: lane, ground
+
+**Spot**:
+A place in the yard where the Buddy can stand. Spots are one Pose width apart, numbered from 0 at the yard's left edge.
+_Avoid_: slot, tile
 
 ## Coding agents
 

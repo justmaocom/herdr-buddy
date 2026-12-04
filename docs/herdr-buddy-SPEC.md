@@ -18,11 +18,11 @@ v0.1.0 is published to herdr.dev/mods.
 
 | ID | Priority | Requirement |
 |---|---|---|
-| F01 | P0 | Docked right panel, default width 240 logical px; resize and hide/reopen through Herdr layout controls. |
-| F02 | P0 | One Buddy per app home: an original SVG pixel-art cat named Mochi by default. |
+| F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls. |
+| F02 | P0 | One Buddy per app home: an original pixel-art cat on a 32×32 grid, named Mochi by default. |
 | F03 | P0 | Care actions Pet, Feed, Play and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
 | F04 | P0 | Needs (fullness, happiness, energy), XP and derived Level. |
-| F05 | P0 | Four Poses plus a Badge; one native bob loop; Reduced motion setting. |
+| F05 | P0 | Four animated Mood Poses with stills, plus a Badge; roaming in a wide panel, with walk and groom Poses; Reduced motion setting. |
 | F06 | P0 | Local persistence through restart, hot reload and layout switches. |
 | F07 | P0 | Optional Agent status of the shown space, read only. |
 | F08 | P0 | In-panel settings: rename, agent sync, Freeze time, reduced motion, two-step reset. |
@@ -34,17 +34,19 @@ The MVP has no server, LLM API, account, inventory or currency, and no pet death
 
 ## 3. Herdr integration and constraints
 
-These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`) on 2026-11-27. Installed definitions win if a later host differs. Never edit generated files or shipped mods/layouts.
+These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`) on 2026-11-27, and the image, motion and dock rules again on 2026-12-03 (§11). Installed definitions win if a later host differs. Never edit generated files or shipped mods/layouts.
 
 - **View:** a native `View` subclass in `main.js` with `init(props, cx)`, `render(cx)` and optional `close(cx)`. Imports come only from `gpui-kit`, `gpui-base` and `herdr`. No DOM, CSS or Node runtime. No `setTimeout` or `setInterval`; use `cx.timer.every` and `cx.timer.after`. Never keep a `cx`; each callback gets its own.
-- **Colors and art:** `theme()` for every UI color. `image("mods/herdr-buddy/assets/<pose>.svg")` for the Buddy; `image()` takes SVG and PNG. Pixel art is SVG `<rect>` grids with `shape-rendering="crispEdges"`. The host rasterizes an SVG near its intrinsic `width` and `height`, then resamples that bitmap to the drawn size. A Pose therefore keeps `viewBox="0 0 20 20"` but sets `width` and `height` to 320, at least its largest drawn size. At 20 the cat blurred into 5 px ramps; at 320 it stays sharp at 200, 240 and 360 px panels (M0). A missing image path draws an empty box of its size, with no error and no crash, so there is no fallback code. No scaling option for PNG exists. `scripts/art.mjs` generates every Pose and Badge from ASCII grids; edit the grids and rerun it, never the SVGs.
+- **Colors and art:** `theme()` for every UI color. The Buddy is `image("mods/herdr-buddy/assets/<pose>.gif")`, or the still `<pose>.svg` while Reduced motion is on. `image()` takes SVG and PNG, plays an animated GIF or WebP, and shows only the first frame of an APNG. The host rasterizes an SVG near its intrinsic `width` and `height`, and resamples every bitmap bilinearly to the drawn size: a 20 px GIF drawn at 120 px blurred, and a 320 px one stayed crisp. Every Pose file is therefore 320×320 px, the side a 360 px tall panel draws. A still is SVG `<rect>` runs with `viewBox="0 0 32 32"` and `shape-rendering="crispEdges"`. A GIF draws each art pixel as a 10×10 block. A missing image path draws an empty box of its size, with no error and no crash, so there is no fallback code. No scaling option for PNG exists.
+
+  `scripts/art.mjs` generates every Pose and Badge from ASCII grids. A Pose is a 32×32 base grid, named parts that each redraw one rectangle of it, and a timeline of frames `{ ms, parts?, shift? }`. The script draws each frame, encodes the GIF itself with no dependency, and writes the first frame of each Mood Pose as its still. The host decodes every GIF frame to a full bitmap, so the script refuses a Pose with more than 24 frames. That cap is a design rule from the size of a 320×320 RGBA frame, not a measured limit. Edit the grids and rerun the script, never the files in `assets/`.
 
   A Badge is a one-color 9×9 SVG mask at `assets/badge/<badge>.svg`, named by the `badge` value of `deriveMood`. It is drawn with `svg()` and tinted from `theme()`, which keeps it readable in light and dark. Unlike `image()`, `svg()` rasterizes at the drawn size, so a Badge is drawn at a multiple of 9 px (27 or 36). Measured 2026-11-30 on Herdr 0.1.18 at 1×: 0% blended pixels at 27 and 36 px, 16–23% at 32 px. Text glyphs were rejected: they cover only 4 of the 10 Badges, render anti-aliased in the person's `ui_font`, and clash with the pixel art.
-- **Motion:** native only. `.loop()` animates `opacity`, `width`, `height`, `left` or `top`; `.frames()` cycles text only; `.spin()` turns an SVG. There is no image sprite-sheet API, and no JS animation loop is allowed.
+- **Motion:** native only, and no timer drives it. A Pose moves through its GIF, which the host plays at each frame's delay, and only while the Herdr window is the active window (`window().active`). Otherwise the GIF holds its frame. A re-render does not restart a GIF, and showing a different file starts that file at its first frame. A roaming Buddy moves along the yard by one `.transition("left", policy)` on its absolutely placed Pose. The host tweens it natively. A re-render with the same target does not restart the tween. A new target continues from the drawn position. A policy given on the same render as a new target applies to that tween. No element animates by `loop`, `frames` or `spin`, and no JS animation loop is allowed.
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
 - **Storage:** one Buddy per app home under `shared("herdr-buddy.state.v1")` ([ADR 0002](adr/0002-version-in-storage-key.md)). `setShared` re-renders every mod in the window, so writes stay rare ([ADR 0001](adr/0001-time-by-derivation-rare-writes.md)). Other mods can read shared data, so store nothing sensitive. Read the latest value right before each mutation, never a cached snapshot. Never write in `render`. Never write while `checking()` is true. Two separate app processes are not a supported sync case: the host is last-write-wins.
-- **Lifetime:** a copy stays alive while its block is in the layout, shown or not, and its timers keep running. The minute timer therefore returns early unless `window()?.visible`; `window()` is null during `herdr-app check`.
-- **Placement:** `mod.json` is `{"place":"right","size":240}`. The first time Herdr sees the folder, it docks one copy into the shown layout; after that, the layout decides. In a personal layout (`buddy-dev`, cloned from `main`), the dock is written into that layout's own file as the last child of the root row: full window height, right of the work column. `seen.json` records the folder name. A dock into a shipped layout is untested. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
+- **Lifetime:** a copy stays alive while its block is in the layout, shown or not, and its timers keep running. The minute timer therefore returns early unless `window()?.visible`. The 1 s roam tick returns early unless the copy's last render allowed roaming, which needs `window()?.active` (§5). The host re-renders a view when `window().active` changes. `window()` is null during `herdr-app check`. Both repeating timers start in `init` after the `checking()` guard, because `herdr-app check` prints a "stranded script tasks" warning when `init` registers a `cx.timer.every` during a check.
+- **Placement:** `mod.json` is `{"place":"bottom","size":160}`. The first time Herdr sees the folder, it docks one copy into the shown layout. It wraps the layout's root in a new column and adds the Buddy block as that column's last child. The block is a strip across the full window width at the very bottom, 160 logical px tall. In a personal layout (`buddy-dev`, cloned from `main`), the dock is written into that layout's own file. `seen.json` records the folder name, and Herdr never docks the folder again. After that, the layout decides. A dock that already exists, such as a v0.1.0 dock on the right, stays where its layout has it until the person moves the block in their layout file (README). A dock into a shipped layout is untested. Users reopen it through the layout's own hide/show controls. Never add duplicate docks or key bindings.
 - **Development:** before the mod folder first appears under `mods/`, run `herdr-app do layout.clone '{"name":"main","as":"buddy-dev"}'` so the first dock lands in a personal layout. A symlinked mod folder docks but never hot-reloads: Herdr does not see saves made through the link (M0). Develop in the repo and copy it over after each save:
 
   ```sh
@@ -55,21 +57,35 @@ These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGE
 
 ## 4. UX
 
-The panel shows, top to bottom:
+The panel is wide when its width is greater than its height, otherwise tall. Until its first size report, it assumes the shipped dock, a 160 px strip, and lays out wide.
+
+A wide panel shows one row with no title, left to right:
+
+1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge.
+2. The stage text, 192 px wide and left aligned: name, Mood text, Level, and a message line.
+3. Three labeled bars with numbers (Fullness, Happiness, Energy) and an XP line ("Lv 3 · 240 XP"), 240 px wide.
+4. Four buttons (Pet, Feed, Play, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
+5. ⚙, at the far right and at the top.
+
+Blocks are 24 px apart inside 16 px of padding, and every line is 20 px tall. The row wraps on a narrow window, and the panel scrolls down.
+
+A tall panel shows, top to bottom:
 
 1. A header with "Herdr Buddy" and ⚙.
 2. The stage: Pose with Badge, name, Mood text, Level, and a message line.
 3. Three labeled bars with numbers (Fullness, Happiness, Energy) and an XP line ("Lv 3 · 240 XP").
 4. Four buttons: Pet, Feed, Play, and Sleep/Wake (one toggle).
-5. An Agent status line, shown only when agent sync is on, even while the Buddy is asleep.
+5. An Agent status line.
+
+In both shapes, the Agent status line shows only when agent sync is on, even while the Buddy is asleep. The Pose is square, at the largest whole multiple of 32 px that fits: the height minus 32 in a wide panel (128 px in the 160 px strip), the width minus 32 in a tall one (160 px at 200, 192 px at 240, 320 px at 360), never below 32. Each art pixel then covers whole screen pixels at 1×. The Badge is 27 px, at the Pose's top, and hangs 18 px past the Pose's right edge so it clears the ears.
 
 Behavior:
 
 - **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi is too tired", "Ready in 12s".
 - **Messages:** an accepted action shows its Reaction on the same line. Crossing a level shows "Level N!" there; v0.1 adds no celebration Pose.
-- **Settings:** ⚙ swaps the panel body for a settings view: a name field (`InputState`), toggles for agent sync, Freeze time and reduced motion, and Reset. Reset turns into "Confirm reset / Cancel" and acts only on Confirm. No overlay is used.
+- **Settings:** ⚙ swaps the panel body for a settings view: a name field (`InputState`), toggles for agent sync, Freeze time and reduced motion, Reset, and Done. Reset turns into "Confirm reset / Cancel" and acts only on Confirm. A wide panel shows them in its one row, with ⚙ last and no title. A tall panel shows them in the column under a "Settings" header. No overlay is used.
 - **Input:** no focus stealing and no sound. Only the name field takes the keyboard, and only when clicked.
-- **Layout and theme:** fit 200–360 px wide; narrower panels stack the buttons and scroll. Follow light and dark through `theme()`. Every state also has a text label, never color alone.
+- **Layout and theme:** a tall panel fits 200–360 px wide, and a narrower one stacks the buttons and scrolls. A wide panel fits the 160 px strip. Follow light and dark through `theme()`. Every state also has a text label, never color alone.
 
 ## 5. Game model
 
@@ -127,7 +143,26 @@ The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is
 | Busy | agent sync on, status working | idle | working (gear) |
 | Content | otherwise | idle | none |
 
-Each Badge cell gives the `badge` value, which is also the file name, and then the drawing in parentheses. **Motion:** every Pose bobs 2 px with `.loop("top", …)`, slower while Asleep. Reduced motion turns the loop off. Nothing else moves.
+Each Badge cell gives the `badge` value, which is also the file name, and then the drawing in parentheses.
+
+**Motion:** each Pose is a GIF that loops forever (§3). The idle Pose breathes, blinks, swishes its tail, twitches an ear and glances sideways. The happy Pose hops, lands with a squash, wags its tail and sparkles. The sleep Pose is a loaf with closed eyes that breathes while Zs drift up. The sad Pose has drooped ears, sighs, blinks once slowly and sheds a tear. A roaming Buddy also moves along the yard. Reduced motion shows the still of the same Pose, stops roaming and sets no transition.
+
+**Roaming** belongs to one copy of the panel. It is never stored and never written to the shared key, so two copies roam independently.
+
+- The Buddy roams only while all of these hold:
+  - The panel shows the Buddy, not the settings view.
+  - The panel is wide.
+  - Reduced motion is off.
+  - The Herdr window is the active window.
+  - The Mood is Content or Busy. A Busy Buddy roams under its Badge, so the Buddy does not sit still all the while coding agents work.
+- Spots are whole Pose widths along the yard, numbered from 0 at its left edge. A yard W px wide has spots 0 to floor(W / side) − 1. A yard narrower than two Pose widths has only spot 0, and the Buddy sits there.
+- Roaming repeats a run, then a pause, starting with a run. A run goes to any other spot at most 5 away, each as likely, at one spot per second. It shows `walk-right.gif` or `walk-left.gif` for its direction.
+- A pause is a 4 s groom showing `groom.gif` one time in three. Otherwise it is a sit of 1, 2 or 3 s, each as likely, showing the idle Pose.
+- The roam tick runs every 1 s. It does nothing unless the last render allowed roaming, and it re-renders only when a run or a pause starts.
+- When roaming stops being allowed, one line in `render` settles the Buddy, whatever the cause: a Pet lands, the Buddy falls asleep, a Need drops to 20 or below, an agent finishes or needs the person, the window loses focus, settings opens, or Reduced motion goes on. A running Buddy stops at the spot nearest where it is drawn, judged from the time since its run began, and glides there in 200 ms. With Reduced motion on, it moves there with no glide. A grooming Buddy sits where it is.
+- A settled Buddy shows its Mood's Pose at its spot. A Reaction therefore plays where the Buddy is, and clicking a running Buddy is still Pet.
+- When roaming is allowed again, the next tick starts a run from that spot.
+- If the yard narrows past the Buddy's spot, the Buddy moves to the last spot that still fits.
 
 ## 6. Agent status
 
@@ -173,7 +208,7 @@ All timestamps are Unix ms.
   - a value that isn't an object becomes a fresh Buddy.
 - **No recovery screen and no migration code in v0.1.** In `init`, unless `checking()`, write the normalized state if it differs from what was stored. This includes a brand-new Buddy, which otherwise would never start aging.
 - **Reset** happens only after the two-step confirm and replaces only this key.
-- **Not stored:** Level, Mood, Reaction and Agent status are all derived.
+- **Not stored:** Level, Mood, Reaction and Agent status are all derived. Roaming belongs to each copy of the panel (§5).
 
 ## 8. Architecture
 
@@ -186,52 +221,57 @@ herdr-buddy/
   GLOSSARY.md
   docs/herdr-buddy-SPEC.md
   docs/adr/
-  scripts/art.mjs             # Pose and Badge grids; `node scripts/art.mjs` writes assets/
+  scripts/art.mjs             # Pose grids, parts and timelines, Badge grids, GIF encoder; `node scripts/art.mjs` writes assets/
   mods/herdr-buddy/
     mod.json
-    main.js                   # View, shared read/write, timers, agent status line
+    main.js                   # View in both shapes, shared read/write, timers, agent status line, roaming
     lib/
       model.js                # createInitialState, normalizeState, validateName, levelOf
       engine.js               # advanceTime, tick, setFreezeTime, applyAction, needsChanged, deriveMood
-      constants.js            # balance values
+      roam.js                 # ROAM_START, stepRoam, settleRoam
+      constants.js            # balance values, POSE_GRID, roaming values
       strings.js              # English UI text
-    assets/                   # idle.svg, happy.svg, sleep.svg, sad.svg
+    assets/                   # idle, happy, sleep and sad as .gif and .svg; walk-right.gif, walk-left.gif, groom.gif
       badge/                  # one 9×9 mask per Badge, named by deriveMood's badge value
   tests/
     engine.test.mjs
     model.test.mjs
-    main.test.mjs             # main.js against a fake host: writes counted per spec §3, §7
-    art.test.mjs              # assets equal scripts/art.mjs output; every Pose and Badge has a file
+    roam.test.mjs             # stepRoam and settleRoam over long seeded walks
+    main.test.mjs             # main.js against a fake host: writes counted per spec §3, §7; both shapes; roaming
+    art.test.mjs              # assets equal scripts/art.mjs output; every GIF loops its timeline; each still is its GIF's first frame
     strings.test.mjs          # every Mood, Reaction and rejection reason has its English text
 ```
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
-- Every pure function takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
+- Every pure function in `model.js` and `engine.js` takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
+- `roam.js` reads no clock. A roam is `{ kind, at, from, steps }`: `kind` is `"sit"`, `"run"` or `"groom"`, `at` is the spot the Buddy is at or runs to, `from` is the spot a run started at, and `steps` counts the ticks left. `ROAM_START` is a one-tick sit at spot 0. `stepRoam(roam, cells, random)` advances one tick, where `cells` is the highest spot and `random` is `Math.random` or a seeded stand-in. When nothing a person sees changes, it lowers `steps` in place and returns the same object, so `main.js` re-renders only for a new one. `settleRoam(roam, ms, cells)` turns a run into a sit at the spot nearest where it is drawn `ms` after it began, and a groom into a sit on its spot, never past `cells`. A sit already in range comes back as the same object.
 - `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }` with code `asleep`, `full`, `tooTired`, `cooldown`, `alreadyAwake` or `alreadyAsleep`, and the cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed or Play and `null` otherwise.
 - `tick` returns the state to write, or `null` when the minute timer should write nothing.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
 
 ## 9. Security and performance
 
-- No network, no `exec`/`hc`, no terminal access and no telemetry. All art is original SVG in the repo.
+- No network, no `exec`/`hc`, no terminal access and no telemetry. All art is original, generated in the repo by `scripts/art.mjs`.
 - The only file write is the host-managed shared key. Never store credentials, prompts, output or project paths.
-- There is one 60 s data timer, which does nothing when the window isn't visible, plus a 2 s one-shot per Reaction. Writes happen on care actions and setting changes, about every 20–30 min while visible and awake, and every 2 min while asleep and recovering energy. The single bob loop is native.
+- There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy may roam, and re-renders only when a run or a pause starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 20–30 min while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
 - README records one measurement: Activity Monitor CPU over 5 idle minutes with the mod on and off, plus the app version and hardware. It claims no numeric target.
 
 ## 10. Tests and acceptance
 
 | Test | Pass condition |
 |---|---|
-| T01 Install | `herdr-app check` passes; the panel docks into `buddy-dev` without touching terminals or shipped files. |
+| T01 Install | `herdr-app check` passes; the panel docks into `buddy-dev` as a 160 px strip along the bottom, without touching terminals or shipped files. |
 | T02 Interaction | Each care action obeys its conditions and cooldown; a rejection shows a reason; clicking the Buddy equals Pet; Poses, Badges and bars update. |
 | T03 Bounds | Needs stay within 0–100; Level is correct at XP thresholds; rejected actions and Pet at happiness 100 grant no XP; "Level N!" appears on crossing. |
 | T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping, Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
 | T05 Persistence | Name, Needs, XP, sleep, settings and cooldowns survive restart, hot reload and a layout switch. |
 | T06 Multiple copies | Two copies ticking together advance time once and write at most once; sequential actions in different copies use the latest state. |
 | T07 Agent | All statuses plus `null` map to the right Mood and line; agent sync off ignores agents; no command is ever sent. |
-| T08 UI | Light and dark themes, 200 and 360 px widths, reduced motion, settings, rename validation and two-step reset, checked in the running app; focus is never stolen. |
+| T08 UI | Light and dark themes, the 160 px strip and tall panels 200 and 360 px wide, reduced motion showing the stills, settings in both shapes, rename validation and two-step reset, checked in the running app; focus is never stolen. |
 | T09 Recovery | Malformed fields, a non-object value and an empty key all load without a crash and are written once at `init`; nothing is written during `herdr-app check`. |
-| T10 Resource | No fast redraw timer, no network or exec; the idle measurement is recorded in README. |
+| T10 Resource | No fast redraw timer. The 1 s roam tick re-renders only when a run or a pause starts. No network or exec. The idle measurement is recorded in README. |
+| T11 Roaming | The Buddy roams only when all five conditions in §5 hold. A run covers 1–5 spots at one spot per second and faces its way. A pause is a 4 s groom about one time in three, otherwise a 1–3 s sit. Whatever stops a run, the Buddy sits at the nearest spot in its Mood's Pose and later runs on from there. Clicking a running Buddy is Pet. A narrowing yard pulls the Buddy inside. Roaming writes nothing. In the running app, the walk GIF advances while the Pose moves. |
+| T12 Art | The committed assets equal `scripts/art.mjs` output. Every Mood Pose has a GIF and a still. Every GIF is 320×320, loops forever through its timeline in at most 24 frames of at least 60 ms each, and clears each frame before the next (disposal 2). Each still is the first frame of its GIF. |
 
 ```sh
 APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
@@ -272,6 +312,23 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 | A missing image path is harmless | Yes. It draws an empty box, with no error in `herdr-app status` and a passing check. |
 | `herdr-app check` passes | Yes, on both the repo folder and the synced folder. |
 
+The host checks for the animated Buddy and the bottom dock ran on 2026-12-03 against Herdr 0.1.18 on macOS, with the window on a 1× display at zoom 1. §3 holds the resulting rules.
+
+| Check | Result |
+|---|---|
+| `image()` plays an animated image | Yes, for a GIF and an animated WebP, and it honors each frame's delay at 200 and 400 ms. The 60 to 90 ms delays the Poses use were not timed. An APNG shows only its first frame. |
+| An animated image plays while the window is not active | No. It holds its frame until the Herdr window is the active window (`window().active`) again. |
+| A re-render restarts an animated image | No. Showing a different file starts that file at its first frame. |
+| GIF transparency works | Yes, 1-bit transparency with disposal 2. |
+| A small GIF stays crisp drawn large | No. The host resamples a bitmap bilinearly: a 20 px GIF drawn at 120 px blurred, and a 320 px one stayed crisp. |
+| `.transition("left", policy)` tweens an absolute element | Yes, natively and linearly: 800 px in 3000 ms at a steady 265 px/s. |
+| A re-render with the same target restarts the tween | No, with a re-render every 300 ms. A new target mid-flight continues from the drawn position. |
+| A policy given on the same render as a new target applies to that tween | Yes. 600 px took 3.0 s right after a 200 ms policy, and a 200 ms glide cut into a 3 s run at once. |
+| The tween runs while the window is not active | Yes. |
+| A change of `window().active` re-renders the view | Yes. |
+| `"place":"bottom"` docks a full-width strip | Yes. Herdr wrapped the shown layout's root in a new column and added the Buddy block as its last child. `on_size_change` on the root reported 2560×200 for a 200 px strip. |
+| `herdr-app check` stays quiet about a timer registered in `init` | No. It prints a "stranded script tasks" warning for a `cx.timer.every`, so both repeating timers start behind `checking()`. |
+
 **M4 (v0.2+), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.
 
 ## 12. References
@@ -282,6 +339,8 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 
 Still open:
 
-- whether 320 px keeps the Pose crisp on a 2× display, where a 360 px panel draws it at 656 physical px (M2);
+- whether 320 px keeps the Pose crisp on a 2× display, where a 360 px tall panel draws it at 640 physical px (M2);
 - where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 ships with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
-- whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 ran at zoom 1, where both readings agree.
+- whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 and the 2026-12-03 checks ran at zoom 1, where both readings agree;
+- whether the host honors the 60 to 90 ms frame delays the Poses use;
+- whether a walk GIF advances while its container moves. The window was never active during the 2026-12-03 transition checks.
