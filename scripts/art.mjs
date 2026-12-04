@@ -526,75 +526,76 @@ otto..
       { parts: ["flight", "tailBack"], shift: HOP(-1), ms: 80 },
     ],
   },
-  // Sits where idle sits, lifts a front paw, licks it, wipes a cheek, puts it back. The panel shows two loops.
+  // Sits where idle sits, lifts a front paw to just under its nose, laps it with the head bobbing,
+  // then wipes the curled paw down over an eye twice, and puts it back. The panel shows two loops.
   groom: {
     still: false,
     base: SITTING,
     parts: {
-      ...TAIL,
-      // Where the lifted leg stood, the belly in shadow.
-      legGone: { x: 9, y: 25, rows: `
-oooooo_
-sssssso
-sssssso
-sssssso
-sssssso
-sssssso
-` },
       lift: { x: 9, y: 28, rows: `
 wwsww
 ooooo
 sssss
 ` },
-      pawChest: { x: 8, y: 20, rows: `
-_ooooo_
-owswswo
-owwwwwo
-_owwwo_
-_owwwo_
+      // Where the lifted leg stood: the white belly down to the floor, with no leg edge,
+      // and the standing leg outlined on its own.
+      belly: { x: 8, y: 25, rows: `
+swwwwwws
+swwwwwwo
+swwwwwwo
+sswwwwso
+sswwwsso
+ssssssso
 ` },
-      pawMouth: { x: 8, y: 17, rows: `
-_ooooo_
-owswswo
-owwwwwo
-_owwwo_
-_owwwo_
-_owwwo_
-_owwwo_
-_owwwo_
+      pawChest: { x: 8, y: 19, rows: `
+____ooooo_
+___owswswo
+___owwwwwo
+__owwwsoo_
+_owwwso___
+_soooos___
+` },
+      // The paw covers the mouth, toes up, right under the nose.
+      pawMouth: { x: 8, y: 16, rows: `
+____ooooo_
+___owswswo
+___owwwwwo
+___owwwwwo
+__owwwsoo_
+__owwwso__
+_owwwso___
+_soooos___
 ` },
       tongue: { x: 14, y: 17, rows: `
 nn
+nn
 n_
 ` },
-      cheekLow: { x: 3, y: 14, rows: `
-_ooooo____
-owswswo___
-owwwwwo___
-_owwwwwo__
-__owwwwo__
-___owwwo__
-____owwwo_
-_____owwwo
-______owwo
-______owwo
-______owwo
+      // The back of the curled paw over the eye, then down the cheek; the elbow comes up to the chin.
+      wipeHigh: { x: 6, y: 10, rows: `
+_ooooo___
+owwwwwo__
+owwwwwo__
+owswswo__
+_owwwo___
+_owwwso__
+__owwwso_
+__owwwso_
+___owwwso
+___owwwso
+___owwwso
+___soooos
 ` },
-      cheekHigh: { x: 2, y: 11, rows: `
-_ooooo_____
-owswswo____
-owwwwwo____
-owwwwwwo___
-_owwwwwo___
-__owwwwo___
-___owwwwo__
-____owwwwo_
-_____owwwo_
-______owwwo
-______owwwo
-______owwwo
-______owwwo
-______owwwo
+      wipeLow: { x: 7, y: 13, rows: `
+_ooooo__
+owwwwwo_
+owwwwwo_
+owswswo_
+_owwwo__
+__owwwso
+__owwwso
+__owwwso
+__soooos
 ` },
       content: { x: 8, y: 11, rows: `
 wwww______wwww
@@ -606,22 +607,21 @@ wwww______wwww
     },
     timeline: [
       { parts: ["lift"], ms: 100 },
-      { parts: ["legGone", "pawChest"], ms: 100 },
-      { parts: ["legGone", "pawMouth", "content"], ms: 160 },
-      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
-      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
-      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
-      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
-      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
-      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
-      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
-      { parts: ["legGone", "pawMouth", "content"], ms: 140 },
-      { parts: ["legGone", "cheekLow", "content"], ms: 120 },
-      { parts: ["legGone", "cheekHigh", "content"], ms: 160 },
-      { parts: ["legGone", "cheekLow", "content"], ms: 120 },
-      { parts: ["legGone", "pawChest"], ms: 110 },
+      { parts: ["belly", "pawChest"], ms: 100 },
+      { parts: ["belly", "pawMouth", "content"], ms: 140 },
+      { parts: ["belly", "pawMouth", "content", "tongue"], shift: BREATH, ms: 130 },
+      { parts: ["belly", "pawMouth", "content"], ms: 110 },
+      { parts: ["belly", "pawMouth", "content", "tongue"], shift: BREATH, ms: 130 },
+      { parts: ["belly", "pawMouth", "content"], ms: 110 },
+      { parts: ["belly", "pawMouth", "content", "tongue"], shift: BREATH, ms: 130 },
+      { parts: ["belly", "pawMouth", "content"], ms: 190 },
+      { parts: ["belly", "content", "wipeHigh"], ms: 140 },
+      { parts: ["belly", "content", "wipeLow"], shift: BREATH, ms: 120 },
+      { parts: ["belly", "content", "wipeHigh"], ms: 120 },
+      { parts: ["belly", "content", "wipeLow"], shift: BREATH, ms: 140 },
+      { parts: ["belly", "pawChest"], ms: 100 },
       { parts: ["lift"], ms: 100 },
-      { ms: 110 },
+      { ms: 140 },
     ],
   },
 };
