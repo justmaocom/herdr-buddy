@@ -6,6 +6,18 @@ const deepFreeze = (o) => {
 export const DEFAULT_NAME = "Mochi";
 export const NAME_MAX_CODE_POINTS = 24;
 
+// A Pose is drawn on a POSE_GRID × POSE_GRID grid of art pixels; the panel draws it at a multiple of this.
+export const POSE_GRID = 32;
+
+// Roaming: in the wide strip a Content or Busy Buddy runs one Pose width per tick, then sits or grooms.
+export const ROAM_TICK_MS = 1000;
+export const LONGEST_RUN = 5;
+export const SHORTEST_SIT = 1;
+export const LONGEST_SIT = 3;
+// Two 2000 ms loops of groom.gif.
+export const GROOM_TICKS = 4;
+export const GROOM_CHANCE = 1 / 3;
+
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
 export const NEED_MAX = 100;

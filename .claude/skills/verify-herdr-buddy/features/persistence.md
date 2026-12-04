@@ -17,7 +17,7 @@ The Buddy is one stored value per app home: the key `herdr-buddy.state.v1` in `s
 - Save a file of the mod (a sync) to hot reload it.
 - Switch layouts from the palette (`layout.switch`) and back.
 - Quit and reopen Herdr.
-- Click Pet, Feed, Play or Sleep/Wake under the cat.
+- Click Pet, Feed, Play or Sleep/Wake in the strip.
 
 ## Driving it with herdr-app
 
@@ -27,7 +27,7 @@ Preconditions:
 - `key() { node -e 'console.log(JSON.stringify(require(process.argv[1])["herdr-buddy.state.v1"]))' "$APP_HOME/shared.json"; }` is defined. Herdr saves `shared.json` in the background, so wait about a second after each step before calling it.
 
 - **First write.** Only possible while the key is absent: a new app home, or the first sync of a build that has persistence. Run `key > "$RUN/key-before.json"` (it prints `undefined`), then the Launch rsync, wait, and `key > "$RUN/key-first.json"`. Expect a fresh Buddy: Mochi, Needs 80, XP 0, awake, no cooldowns, settings `agentSync: true, freezeTime: false, reducedMotion: false`, and `lastUpdatedAt` within a second of the sync.
-- **Reload.** Run `key > "$RUN/key-a.json"`. Edit a button label in `mods/herdr-buddy/lib/strings.js` (`Pet` → `Pet!`), run the Launch rsync, then shoot and crop at 240: the edited label proves the reload happened. `key | cmp - "$RUN/key-a.json"` must match. Revert the label with an edit, rsync, and compare again. `doctor.mjs` exits 0.
+- **Reload.** Run `key > "$RUN/key-a.json"`. Edit a button label in `mods/herdr-buddy/lib/strings.js` (`Pet` → `Pet!`), run the Launch rsync, then shoot and crop at Doctor's `panel.px`: the edited label proves the reload happened. `key | cmp - "$RUN/key-a.json"` must match. Revert the label with an edit, rsync, and compare again. `doctor.mjs` exits 0.
 - **Layout switch.** Run `herdr-app do layout.switch --name main`, then `herdr-app do layout.switch --name buddy-dev`. The key matches the one before, and `doctor.mjs` exits 0.
 - **Tick.** With the Buddy awake and the window visible, poll the key every 15 s for up to 25 min. The first change moves `lastUpdatedAt` forward by whole minutes and lowers fullness by 1/30 per minute. From a fresh Buddy it comes 16 min after its `lastUpdatedAt`, with fullness 80 − 16/30 ≈ 79.47.
 - **Restart.** The person's call. Save the key, ask them to quit and reopen Herdr, then compare. Never quit the app yourself.
@@ -41,4 +41,5 @@ Preconditions:
 - A malformed value cannot be set from outside: no command sets a shared key, and editing `shared.json` under a running app is lost. `tests/main.test.mjs` covers it.
 - `herdr-app check` runs on an empty shared state in memory and never touches `shared.json`. An unchanged file therefore does not show that a check writes nothing; only `tests/main.test.mjs` does.
 - A tick between two reads moves `lastUpdatedAt` and the Needs. That is not a reset, which shows Mochi, XP 0 and `lastUpdatedAt` near now.
+- The Buddy's place in the yard is not stored, and roaming writes nothing. A reload puts the Buddy back on spot 0, which is not a lost state.
 - This is the person's real Buddy. Read it; never write or reset it.

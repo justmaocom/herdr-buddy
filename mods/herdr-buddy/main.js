@@ -1,9 +1,10 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { MINUTE_MS } from "./lib/constants.js";
+import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
+import { ROAM_START, settleRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -38,8 +39,13 @@ const KEY = "herdr-buddy.state.v1";
 const ASSETS = "mods/herdr-buddy/assets";
 // svg() rasterizes at the drawn size, so a 9×9 Badge stays crisp only at multiples of 9.
 const BADGE = 27;
-const MESSAGE_LINE = "20px";
+// The ears fill the Pose's top corners, so the Badge hangs this far past its right edge, or as far as a tall panel's edge lets it.
+const BADGE_OUT = 18;
+// One line of 13 px text: the wide strip pins it so its blocks fit, and an empty message line keeps it.
+const LINE = "20px";
 const MESSAGE_MS = 2000;
+// A Buddy stopped mid-run glides to its spot this fast instead of jumping.
+const GLIDE_MS = 200;
 
 // Equal as stored, whatever the key order: applyAction appends lastActionAt keys in click order.
 const same = (a, b) =>
@@ -79,10 +85,10 @@ const button = (t, id, label, onClick) =>
 const iconButton = (t, id, glyph, text, onClick) =>
   button(t, id, glyph, onClick).px(8).tooltip(text).accessibility_label(text);
 
-const bar = (t, key, value) =>
+const bar = (t, key, value, wide) =>
   v_flex()
     .w_full()
-    .gap(4)
+    .gap(wide ? 2 : 4)
     .child(h_flex().w_full().justify_between().child(NEED_LABELS[key]).child(value))
     .child(
       Progress.new(key)
@@ -98,13 +104,22 @@ const bar = (t, key, value) =>
         ),
     );
 
+// A block fills the tall column; in the wide row it keeps a fixed width.
+const block = (wide, width) => (wide ? v_flex().w(width).flex_none() : v_flex().w_full());
+
 export default class Buddy extends View {
   init(_props, cx) {
-    this.width = null;
+    // Until the first size report, assume the shipped dock: a strip as tall as mod.json's size.
+    this.size = { width: Infinity, height: 160 };
     this.message = null;
     this.messageTask = null;
     this.screen = "panel";
     this.nameNote = null;
+    // Roaming is view-local: render decides whether it may, and settles it when not.
+    this.roam = ROAM_START;
+    this.roams = false;
+    this.roamSince = 0;
+    this.cells = 0;
     if (checking()) return;
     this.nameInput = InputState.new();
     this.nameInput.on("submit", (_e, cx) => this.rename(cx));
@@ -118,6 +133,14 @@ export default class Buddy extends View {
       const now = Date.now();
       const next = tick(load(now), now);
       if (next) save(next);
+    });
+    cx.timer.every(ROAM_TICK_MS, (cx) => {
+      if (!this.roams) return;
+      const next = stepRoam(this.roam, this.cells, Math.random);
+      if (next === this.roam) return;
+      this.roam = next;
+      this.roamSince = Date.now();
+      cx.notify();
     });
   }
 
@@ -191,6 +214,25 @@ export default class Buddy extends View {
     const now = Date.now();
     const shown = advanceTime(load(now), now);
     const inSettings = this.screen !== "panel";
+    const { width, height } = this.size;
+    const wide = width > height;
+    // The largest whole multiple of POSE_GRID that fits, so each art pixel covers whole screen pixels.
+    const side = Math.max(1, Math.floor(((wide ? height : width) - 2 * PAD) / POSE_GRID)) * POSE_GRID;
+    const gear = div()
+      .id("settings")
+      .text_color(t.muted)
+      .cursor_pointer()
+      .on_click((_e, cx) => this.show(inSettings ? "panel" : "settings", cx))
+      .child(SETTINGS_GLYPH);
+    // With Agent sync off, agents are ignored entirely: spaces() is never read. Settings shows no Agent status.
+    const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
+    const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
+    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it roams only on the panel.
+    // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
+    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && (look.mood === "content" || look.mood === "busy");
+    // Whatever stopped it, or a yard that shrank under it, the Buddy sits at the spot nearest where it is drawn.
+    if (!this.roams || this.roam.at > this.cells) this.roam = settleRoam(this.roam, now - this.roamSince, this.cells);
+    const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
     return v_flex()
       .id("root")
       .size_full()
@@ -198,85 +240,124 @@ export default class Buddy extends View {
       .overflow_y_scrollbar()
       // Sizes arrive in window px; zoom converts them to logical px.
       .on_size_change((size, cx) => {
-        this.width = size.width / settings().zoom;
+        const { zoom } = settings();
+        this.size = { width: size.width / zoom, height: size.height / zoom };
         cx.notify();
       })
       .child(
-        v_flex()
-          .p(PAD)
-          .gap(12)
-          .items_center()
-          .text_size(13)
-          .text_color(t.foreground)
-          .child(
-            h_flex()
-              .w_full()
-              .justify_between()
-              .child(div().font_semibold().child(inSettings ? SETTINGS_TITLE : TITLE))
+        (wide
+          ? h_flex()
+              .items_start()
+              .gap(24)
+              .line_height(LINE)
+              .child(h_flex().flex_1().min_w(0).flex_wrap().items_start().gap(24).children(blocks))
+              .child(gear)
+          : v_flex()
+              .items_center()
+              .gap(12)
               .child(
-                div()
-                  .id("settings")
-                  .text_color(t.muted)
-                  .cursor_pointer()
-                  .on_click((_e, cx) => this.show(inSettings ? "panel" : "settings", cx))
-                  .child(SETTINGS_GLYPH),
-              ),
-          )
-          .children(inSettings ? this.settingsBody(t, shown) : this.panelBody(t, shown)),
+                h_flex()
+                  .w_full()
+                  .justify_between()
+                  .child(div().font_semibold().child(inSettings ? SETTINGS_TITLE : TITLE))
+                  .child(gear),
+              )
+              .children(blocks)
+        )
+          .p(PAD)
+          .text_size(13)
+          .text_color(t.foreground),
       );
   }
 
-  panelBody(t, shown) {
+  panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
-    // With Agent sync off, agents are ignored entirely: spaces() is never read.
-    const agentStatus = shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
-    const { mood, pose, badge } = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
     const level = levelOf(buddy.xp);
-    const side = this.width == null ? 160 : Math.max(1, this.width - 2 * PAD);
     const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
+    const still = shown.settings.reducedMotion;
+    const { kind, at, from } = this.roam;
+    // Render settles a Buddy that may not roam, so only a roaming one runs or grooms.
+    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : pose;
+    const figure = div()
+      .id("pose")
+      .cursor_pointer()
+      .on_click((_e, cx) => this.press("pet", cx))
+      // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
+      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side))
+      .when(badge, (el) =>
+        el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-Math.min(BADGE_OUT, (this.size.width - side) / 2)).text_color(t.accent)),
+      );
     return [
-      div()
-        .id("pose")
-        .relative()
-        .flex_none()
-        .cursor_pointer()
-        .on_click((_e, cx) => this.press("pet", cx))
-        .when(!shown.settings.reducedMotion, (el) =>
-          el.loop("top", { from: 0, to: -2, period: buddy.sleeping ? 3200 : 1600 }),
-        )
-        .child(image(`${ASSETS}/${pose}.svg`).size(side))
-        .when(badge, (el) =>
-          el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(0).text_color(t.accent)),
-        ),
-      v_flex()
-        .items_center()
+      // The wide row's yard takes the width the other blocks leave, and the Buddy moves along it.
+      wide
+        ? div()
+            .id("yard")
+            .relative()
+            .flex_1()
+            .min_w(side)
+            .h(side)
+            // Whole Pose widths only, so the Buddy never stands half outside the yard.
+            .on_size_change((size, cx) => {
+              this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
+              cx.notify();
+            })
+            .child(
+              figure
+                .absolute()
+                .top(0)
+                .left(at * side)
+                // A run covers one Pose width per tick, the speed the walk cycle is drawn for.
+                // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
+                .when(!still, (el) =>
+                  el.transition("left", { duration: kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" }),
+                ),
+            )
+        : figure.relative().flex_none(),
+      block(wide, 192)
         .gap(2)
+        .when(!wide, (el) => el.items_center())
         .child(div().font_semibold().child(buddy.name))
         .child(div().text_color(t.muted).child(MOOD_LABELS[mood]))
         .child(div().text_color(t.muted).child(levelText(level)))
-        .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).text_center().child(this.message?.text ?? "")),
-      v_flex()
-        .w_full()
-        .gap(8)
-        .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]))))
+        .child(
+          div()
+            .min_h(LINE)
+            .line_height(LINE)
+            .when(!wide, (el) => el.text_center())
+            .child(this.message?.text ?? ""),
+        ),
+      // The wide strip has 128 px for three bars and the XP line, so it packs them tighter.
+      block(wide, 240)
+        .gap(wide ? 4 : 8)
+        .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide)))
         .child(div().text_color(t.muted).child(xpText(level, buddy.xp))),
-      h_flex()
-        .w_full()
-        .flex_wrap()
-        .justify_center()
-        .gap(8)
-        .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
-      ...(agentStatus
-        ? [div().id("agent-status").text_color(t.muted).text_center().child(AGENT_STATUS_LINES[agentStatus])]
-        : []),
+      block(wide, 256)
+        .gap(12)
+        .when(!wide, (el) => el.items_center())
+        .child(
+          h_flex()
+            .w_full()
+            .flex_wrap()
+            .when(!wide, (el) => el.justify_center())
+            .gap(8)
+            .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+        )
+        .when(agentStatus, (el) =>
+          el.child(
+            div()
+              .id("agent-status")
+              .text_color(t.muted)
+              .when(!wide, (el) => el.text_center())
+              .child(AGENT_STATUS_LINES[agentStatus]),
+          ),
+        ),
     ];
   }
 
-  settingsBody(t, shown) {
+  settingsBody(t, shown, wide) {
     const armed = this.screen === "confirmReset";
     return [
-      v_flex()
-        .w_full()
+      block(wide, 256)
         .gap(4)
         .child(div().text_color(t.muted).child(NAME_LABEL))
         .child(
@@ -300,19 +381,22 @@ export default class Buddy extends View {
             .child(iconButton(t, "save-name", SAVE_NAME_GLYPH, SAVE_NAME, (_e, cx) => this.rename(cx)))
             .child(iconButton(t, "cancel-name", DISCARD_NAME_GLYPH, DISCARD_NAME, (_e, cx) => this.cancelRename(cx))),
         )
-        .child(div().min_h(MESSAGE_LINE).line_height(MESSAGE_LINE).child(this.nameNote ?? "")),
-      ...Object.keys(SETTING_LABELS).map((key) =>
-        h_flex()
-          .w_full()
-          .flex_wrap()
-          .justify_between()
-          .items_center()
-          .gap(8)
-          .child(SETTING_LABELS[key])
-          .child(button(t, key, onOffText(shown.settings[key]), (_e, cx) => this.toggle(key, cx))),
-      ),
-      v_flex()
-        .w_full()
+        .child(div().min_h(LINE).line_height(LINE).child(this.nameNote ?? "")),
+      block(wide, 200)
+        .gap(12)
+        .children(
+          Object.keys(SETTING_LABELS).map((key) =>
+            h_flex()
+              .w_full()
+              .flex_wrap()
+              .justify_between()
+              .items_center()
+              .gap(8)
+              .child(SETTING_LABELS[key])
+              .child(button(t, key, onOffText(shown.settings[key]), (_e, cx) => this.toggle(key, cx))),
+          ),
+        ),
+      block(wide, 256)
         .items_start()
         .gap(8)
         .when(!armed, (el) => el.child(button(t, "reset", RESET, (_e, cx) => this.show("confirmReset", cx))))

@@ -26,7 +26,7 @@ const shownSpace = () => {
   return { name: s.name, terminals: s.tabs.flatMap((t) => t.terminals.map((x) => [t.name, x.terminal, x.status])) };
 };
 const log = [];
-const shoot = (step, px = 240) => {
+const shoot = (step, px = 160) => {
   app("layout.resize", { id: panelId, px });
   wait(800);
   const before = shownSpace();
@@ -73,9 +73,6 @@ try {
   wait(1500);
   app("tab.select", { id: firstTab });
   shoot("looked");
-  report("working");
-  shoot("working-200", 200);
-  shoot("working-360", 360);
 } finally {
   app("space.select", { id: start.space });
   app("tab.select", { id: start.tab });

@@ -1,34 +1,72 @@
 # Pose motion
 
-The Pose bobs up and down by 2 px on a native loop, about once every 1.6 s while the Buddy is awake and once every 3.2 s while it is asleep. The Reduced motion setting turns it off.
+The Pose is an animated drawing that loops through its frames while the Herdr window is the active window, and holds its frame while another window is active. In the strip, a Content or Busy Buddy also roams the yard. It runs to another spot at most 5 spots away, one Pose width per second, in the walk Pose that faces its way, then pauses on that spot. A pause is a 4 s groom one time in three, otherwise a sit of 1, 2 or 3 s in the idle Pose, and then the Buddy runs again. Any other Mood or an inactive window stops the Buddy on the nearest spot, in its Mood's Pose. The settings view hides the Buddy and stops it too. The Reduced motion setting shows a still of the Pose's first frame and stops roaming.
 
 ## Sub-features
 
-- `bob-loop` the Pose's top edge swings 2 px while bobbing.
-- `bob-asleep` while the Buddy is asleep, the swing takes 3.2 s.
-- `bob-reduced` with Reduced motion on, the Pose stands still.
+- `pose-anim` while the window is active, the Pose plays its frames.
+- `pose-hold` while another window is active, the Pose holds one frame and the Buddy stays on its spot.
+- `pose-asleep` while the Buddy is asleep, the sleep Pose plays on one spot, and the Buddy does not roam.
+- `roam-run` a Content or Busy Buddy runs 1 to 5 spots at one Pose width per second, in the walk Pose for its direction, then sits for 1 to 3 s or grooms for 4 s on the spot it reached, and runs again.
+- `roam-walk` the walk Pose plays its frames while it slides.
+- `pose-reduced` with Reduced motion on, the still shows, nothing moves, and the Buddy does not roam.
 
 ## How to get to it (user POV)
 
-- Look at the panel: the cat bobs by default.
-- Click Sleep under the cat; the bob slows. Click Wake to wake it.
+- Bring the Herdr window to the front and look at the strip. The Buddy moves through its Pose. While it is Content or Busy, it runs along the yard and stops to sit or groom.
+- Click another app's window. The Buddy holds still where it stands.
+- Click Sleep. The sleep Pose plays where the Buddy lies down. Click Wake to wake it.
 - Click ⚙, click the button next to `Reduced motion` so it reads `On`, then click `Done`. The cat stands still. Set it back the same way.
 
 ## Driving it with herdr-app
 
 Preconditions:
 
-- The baseline in [`README.md`](./README.md) holds, Doctor's `panel.px` is recorded, and you know whether the Buddy is awake (the toggle reads `Sleep`) or asleep (`Wake`). Bob loop needs it awake and Asleep needs it asleep; the person's Buddy decides which one runs.
+- The baseline in [`README.md`](./README.md) holds, Doctor's `panel.px` is recorded, and `key` from [Persistence](./persistence.md) is defined.
+- `settings.reducedMotion` in `key` is `false`, except in the Reduced motion step.
+- You know the Mood from a crop. Roaming needs Content or Busy: the Buddy awake, every Need above 20, no Reaction showing, and, while Agent sync is on, the shown space's Agent status working, idle or none. The person's Buddy decides which steps can run.
+- Nothing here makes Herdr the active window or reports it. Ask the person to keep Herdr in front for every step but Hold, and to bring another app to the front for the Hold step.
+- `burst <name> <shots> <gap ms> <panel px>` takes a shot every gap, then crops each one into `$RUN/<name><i>.png` and writes one `panel.mjs` line per shot, with its start time `ms`, to `$RUN/<name>.jsonl`. `show <name>` prints `ms`, `pose` and `frame` per shot. The gap of 230 ms does not divide the 500 ms walk loop, so consecutive shots land on different walk frames.
 
-- **Set width.** Run `herdr-app do layout.resize --id "$ID" --px 240`, so the crops below match the panel.
-- **Bob loop.** Take a burst of 60 shots (about 2.8 s, more than one 1.6 s period) and crop each. Run `for i in $(seq -w 60); do herdr-app shot "$TMPSHOT/bob$i.png" >/dev/null; done; for i in $(seq -w 60); do .claude/skills/verify-herdr-buddy/panel.mjs "$TMPSHOT/bob$i.png" "$RUN/bob$i.png"; done > "$RUN/bob.jsonl"`, then `node -e 'const t=require("fs").readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>JSON.parse(l).pose.top);console.log(t.join(" "),"range",Math.max(...t)-Math.min(...t))' "$RUN/bob.jsonl"`. `pose.top` moves smoothly through a range of 2 (±0.5), both falling and rising within the burst; `pose.width` and `pose.height` stay constant. Measured on 2026-11-29 at 240 px on a 2× display: tops between 447 and 449, plateaus about 1.7 s apart.
-- **Asleep.** Only when the stored key already has `sleeping: true` (see [Persistence](./persistence.md)): putting the Buddy to sleep needs a click. Otherwise report `bob-asleep` as not verified with the reason "no click driver (no Accessibility grant)". Take a burst of 220 shots with a timestamp each (a shot takes about 28 ms at 1×, so this spans about 6 s, more than one 3.2 s period): `node -e 'const {execFileSync}=require("child_process");const t0=Date.now(),ts=[];for(let i=0;i<220;i++){ts.push(Date.now()-t0);execFileSync("herdr-app",["shot",`${process.argv[1]}/sleep${String(i).padStart(3,"0")}.png`],{stdio:"ignore"})}require("fs").writeFileSync(process.argv[2],ts.join("\n"))' "$TMPSHOT" "$RUN/bob-asleep-ms.txt"; for f in "$TMPSHOT"/sleep*.png; do .claude/skills/verify-herdr-buddy/panel.mjs "$f" /dev/null; done > "$RUN/bob-asleep.jsonl"`. Pair line N of the two files and list the times the Pose reaches its highest and its lowest position (the smallest and the largest `pose.top`). Consecutive highs, and consecutive lows, come about 3.2 s apart. Measured on 2026-11-30 at 240 px on a 1× display: tops 58 to 60, highs at 88 and 3297 ms, lows at 1711 and 4897 ms.
-- **Reduced motion.** It needs clicks, and the key must not be written from outside. Without the person, report `bob-reduced` as not verified with the reason "no click driver (no Accessibility grant)". `tests/main.test.mjs` covers it against a fake host. If the person helps, they click ⚙, then the button next to `Reduced motion` so it reads `On`, then `Done`. `settings.reducedMotion` in the key (see [Persistence](./persistence.md)) is `true`. Run the Bob loop step with `bob-reduced` in place of `bob` in its file names. Every `pose.top` is equal. Then the person sets it back to `Off` the same way, and a second burst shows a range of 2 again.
+  ```sh
+  burst() {
+    node -e 'const { execFileSync: x } = require("child_process"); const [tmp, run, name, n, gap, px] = process.argv.slice(1);
+      const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(0, ms));
+      const t0 = Date.now(), ms = [];
+      for (let i = 0; i < n; i++) { wait(t0 + i * gap - Date.now()); ms.push(Date.now() - t0); x("herdr-app", ["shot", `${tmp}/${name}${i}.png`], { stdio: "ignore" }); }
+      for (let i = 0; i < n; i++) console.log(JSON.stringify({ ms: ms[i], ...JSON.parse(x(".claude/skills/verify-herdr-buddy/panel.mjs", [`${tmp}/${name}${i}.png`, `${run}/${name}${i}.png`, px], { encoding: "utf8" })) }));' \
+      "$TMPSHOT" "$RUN" "$@" > "$RUN/$1.jsonl"
+  }
+  show() {
+    node -e 'for (const l of require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n")) { const { ms, pose: p, frame } = JSON.parse(l); console.log(ms, p && `${p.left} ${p.top} ${p.width}x${p.height}`, frame); }' "$RUN/$1.jsonl"
+  }
+  ```
+
+Steps:
+
+- **Set height.** Run `herdr-app do layout.resize --id "$ID" --px 160`, so the crops below match the strip. The numbers below are for its 128 px Pose, 4 px per art pixel, and the art-pixel table in the Drive section of [`../SKILL.md`](../SKILL.md).
+- **Animation.** With Herdr in front, run `burst anim 30 230 160 && show anim`. Among shots with the same `pose.left`, `frame` takes more than one value. Read two crops with different `frame` values: the Buddy's drawing differs, not only its place. Measured with Herdr 0.1.18 on a 1× display at zoom 1, in runs on 2026-12-03 and 2026-12-04: with the window active, the `frame` hash changed from shot to shot.
+- **Hold.** Wait a second after the person brings another app to the front: a Buddy stopped mid-run glides to its spot for 200 ms. Then run `burst hold 20 230 160 && show hold`. Every `frame` is equal. Measured on 2026-12-04: in an inactive window, six shots in a row gave the same `frame`. Every `pose` is equal too. Measured on 2026-12-04: 11 shots over 8 s gave one `frame` and one `pose`.
+- **Asleep.** Only when the stored key already has `sleeping: true` (see [Persistence](./persistence.md)): putting the Buddy to sleep needs a click. Otherwise report `pose-asleep` as not verified with the reason "no click driver (no Accessibility grant)". With Herdr in front, run `burst asleep 30 230 160 && show asleep`. Every `pose.left` is equal, at `20 + 128 × n` for spot `n`. `pose.width` is 124, `pose.height` is between 100 and 120, and `frame` takes more than one value. The box was measured once (see the Drive section of [`../SKILL.md`](../SKILL.md)). The burst is not yet measured.
+- **Run.** With Herdr in front and a Content or Busy Buddy, run `key > "$RUN/roam-key.json"`, then `burst roam 90 230 160 && show roam`. The 90 shots span about 21 s, more than the longest pause and run back to back (4 s and 5 s). The code predicts the list below. Measured on 2026-12-04, in a 172 px strip, over one 18 s burst: the Pose moved 358 px in 2.79 s in even steps (spec §11), stood on `pose.left` 276, 404 and 532 with `pose.width` 124, ran with `pose.width` 116, sat for 2 s twice and groomed for 4 s once. The last two items are not yet measured.
+  - On a spot, `pose.width` is 124 and `pose.left` is `20 + 128 × n`. Idle and groom have the same box, so read the crops to tell a sit from a groom.
+  - During a run, `pose.width` is 116 and `pose.left` changes by about 128 px for each 1000 ms of `ms`. It grows in `walk-right` and shrinks in `walk-left`. The crop shows the Buddy facing the way it moves.
+  - A run lasts 1 to 5 s and ends on a spot 1 to 5 spots away. A sit lasts 1, 2 or 3 s and a groom 4 s, each within one shot gap. Then the next run starts.
+  - The Pose stays in the yard, left of the Buddy's name.
+  - `key | cmp - "$RUN/roam-key.json"` matches afterward, unless a minute tick wrote in between: roaming writes nothing.
+- **Walk.** Read the run shots of the Run step: the ones where `pose.width` is 116 and `pose.left` moves. Within one run, `frame` takes more than one value. `pose.height` also takes more than one value between 88 and 104 (22 to 26 art pixels): the walk frames differ in height, and a change of place alone cannot change it. Read two run crops with different `frame` values: the legs differ. Measured on 2026-12-04 (spec §11): shots 0.2 s apart showed six different pictures of the running Buddy while it moved, in an order that repeated every 1.0 s. The heights come from the art and are not yet measured.
+- **Reduced motion.** It needs clicks, and the key must not be written from outside. Without the person, report `pose-reduced` as not verified with the reason "no click driver (no Accessibility grant)". `tests/main.test.mjs` covers it against a fake host. If the person helps, they click ⚙, then the button next to `Reduced motion` so it reads `On`, then `Done`. `settings.reducedMotion` in the key (see [Persistence](./persistence.md)) is `true`. With Herdr in front, run `burst reduced 20 230 160 && show reduced`. Every `frame` and every `pose` is equal, and the box is the Pose's still in the art-pixel table. The crop shows a Mood Pose, never a walk or a groom. Then the person sets it back to `Off` the same way, and `burst reduced-off 30 230 160` gives more than one `frame` again. Measured on 2026-12-04 with the person clicking, in a 172 px strip with Herdr in front: with the setting on, 23 shots over 17 s gave one `frame` and one `pose`, the idle still on spot 9. With it off again, the Buddy ran within 3 s.
 - **Restore.** Run `herdr-app do layout.resize --id "$ID" --px <doctor panel.px>`. `doctor.mjs` exits 0 with the recorded `panel`.
 
 ## Gotchas
 
-- A shot takes about 47 ms on a 2× display and about 28 ms at 1×. A burst shorter than one period (1.6 s awake, 3.2 s asleep) comes out short of a range of 2 even when the loop is fine, so size the burst to the display. The burst samples the loop; it cannot judge smoothness, which needs a person watching.
-- On a 2× display the top moves in 0.5 steps (one physical pixel), so expect intermediate values, not two levels.
-- If every `pose.top` is equal, read `settings.reducedMotion` in the stored key first (see [Persistence](./persistence.md)): `true` means the bob is off on purpose, not that the loop broke.
-- Delete nothing but `$TMPSHOT`: the crops, `bob.jsonl`, `bob-asleep.jsonl` and `bob-asleep-ms.txt` in `$RUN` are the proof.
+- If every `frame` in a burst is equal, read `settings.reducedMotion` in the stored key first (see [Persistence](./persistence.md)): `true` means the still shows on purpose. With `false`, the Herdr window was most likely not active, which is the Hold case, not a broken GIF.
+- `frame` hashes every pixel inside `pose`, the Badge's corner included. A Pose drawn between whole pixels while it slides may change the hash with no new frame. Back a change with `pose.height` or the crops.
+- Runs and pauses last whole seconds. Read `ms`, not the shot index: a shot that takes longer than the gap delays the next one.
+- Each run picks its spot at random, and each copy of the panel roams on its own. A burst cannot predict where the Buddy goes, only check each run and pause against the rules above.
+- A hot reload puts the Buddy back on spot 0. Its place in the yard is not stored.
+- A burst keeps one full window shot per shot in `$TMPSHOT` until Cleanup.
+- A burst samples the motion. It cannot judge smoothness, which needs a person watching.
+- Nothing here is measured on a 2× display. There `pose` stays in logical px, and one art pixel of a 128 px Pose covers 8 physical px.
+- Only the strip roams. A tall panel shows its Pose in place and fails Doctor, so this file does not cover it.
+- Delete nothing but `$TMPSHOT`: the crops and the `.jsonl` files in `$RUN` are the proof.

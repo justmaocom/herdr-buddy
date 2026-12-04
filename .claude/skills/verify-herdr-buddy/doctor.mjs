@@ -28,6 +28,8 @@ if (status) {
   const block = find(file);
   if (!block) fail.push("no herdr-buddy block in layouts/buddy-dev.json");
   else {
+    // panel.mjs crops the window's bottom strip, so the Buddy must be that strip or the crop holds terminals.
+    if (file.type !== "column" || file.children.at(-1) !== block) fail.push("the Buddy block is not the bottom strip: the last child of a root column");
     const statePath = join(home, "layouts/.state/buddy-dev.json");
     const node = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")).nodes?.[block.id] ?? {} : {};
     panel = { id: block.id, px: node.size?.px ?? block.size?.px, hidden: node.hidden ?? block.hidden ?? false };
