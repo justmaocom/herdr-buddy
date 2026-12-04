@@ -65,18 +65,13 @@ Four buttons care for the cat. A click on the cat is the same as **Pet**.
 
 ### Idle CPU
 
-No target is claimed. On 2026-12-03, Herdr App 0.1.18 ran on macOS 27.2 on a MacBook Pro with an Apple M2 Pro. Its window was on a 2560 × 1440 display at 75 Hz. The Buddy was awake and the panel was 240 px wide. Nothing drove the window during the run, but its other terminals kept running, and their activity is part of every number.
+No target is claimed, and this build has not been measured yet.
 
-`top -l 61 -s 1 -pid <Herdr pid> -stats pid,cpu` sampled the %CPU of the `Herdr` process once a second. That is the figure Activity Monitor shows, where 100% is one core. Five 60 s blocks with the mod off alternated with five blocks with it on. Off is the `main` layout, which has no Buddy block. On is the same layout with the Buddy docked.
+v0.1.0 was measured on 2026-12-03 with `top -l 61 -s 1 -pid <Herdr pid> -stats pid,cpu`, in alternating minutes with the mod off and on. Its 2 px bob was a native loop that redrew the panel on every display frame. While the panel was shown, it cost 11 to 16 points of one core. That loop is gone.
 
-| Mod | Median %CPU over 5 minutes | Median of each minute |
-| --- | --- | --- |
-| Off | 12.9% | 8.4% to 17.6% |
-| On | 25.6% | 22.6% to 30.5% |
+What moves now is a GIF per Pose and one `left` transition while the cat runs. Herdr plays a GIF only while its window is the active window. While another app is in front, the Pose holds its frame: six shots in a row on 2026-12-04 showed the same pixels. In the active window the frames change from shot to shot.
 
-The off baseline drifted during the run, so compare each pair of minutes. In all five pairs, on was 11 to 16 points above off. Three more minutes with the panel hidden kept the mod's timers running but drew nothing, and they stayed close to off. The cost is in drawing the shown panel.
-
-A second run, after a restart, used the same method with **Reduced motion** on. In its first three pairs, on and off differed by −0.2, 0.7 and 0.3 points, which is no measurable difference. The bob is the cost, and **Reduced motion** removes it. From the fourth pair on, Herdr fell to 0.8% on both sides. The window most likely stopped drawing, so those pairs do not count.
+What a playing Pose costs in the active window is not measured. The same method applies, with the Buddy block hidden for the off minutes and the Herdr window active and untouched throughout. **Reduced motion** shows stills and stops roaming, so nothing in the panel moves.
 
 ## Develop
 
