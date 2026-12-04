@@ -307,13 +307,9 @@ export default class Buddy extends View {
                 .top(0)
                 .left(at * side)
                 // A run covers one Pose width per tick, the speed the walk cycle is drawn for.
+                // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
                 .when(!still, (el) =>
-                  el.transition(
-                    "left",
-                    kind === "run"
-                      ? { duration: Math.abs(at - from) * ROAM_TICK_MS, easing: "linear" }
-                      : { duration: GLIDE_MS, easing: "ease-out" },
-                  ),
+                  el.transition("left", { duration: kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" }),
                 ),
             )
         : figure.relative().flex_none(),

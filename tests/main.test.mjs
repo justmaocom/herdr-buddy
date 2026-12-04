@@ -805,7 +805,8 @@ test("leaving settings while Reset is armed disarms it", () => {
 // The given values in turn, then the last one forever.
 const script = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
 const WALK = (way) => POSE(`walk-${way}`);
-const GLIDE = ["left", { duration: 200, easing: "ease-out" }];
+// The same easing as RUN: the host makes the Buddy jump when a glide that cuts a run short changes it.
+const GLIDE = ["left", { duration: 200, easing: "linear" }];
 const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
 // What a person sees of the Buddy: its file, and its spot along the yard (null with no yard).
@@ -947,7 +948,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     }
     const tree = p.render();
     assert.deepEqual(spot(tree), { pose, at: size ? null : 0 }, why);
-    assert.equal(glide(tree)?.[1].easing ?? null, size || why === "Reduced motion" ? null : "ease-out", why);
+    assert.deepEqual(glide(tree), size || why === "Reduced motion" ? null : GLIDE, why);
     assert.equal(host.writes.length, 0, why);
   }
 });
