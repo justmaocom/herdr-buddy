@@ -1,7 +1,7 @@
 # Herdr Buddy — Development Specification
 
 - Status: Accepted design, before M0 (grilled 2026-11-27)
-- Version: v0.2.0
+- Version: v0.2.1
 - Repository / Mod ID: `herdr-buddy`
 - Tagline: Your little coding companion.
 - Target: Herdr App Desktop, developed against 0.1.18; JavaScript ES modules, GPUI Kit / GPUI Base
@@ -12,7 +12,7 @@
 
 An interactive Buddy (a virtual cat) inside Herdr App. People care for it, it grows through that care, and it reacts to the Agent status of the shown space. It is local-first, offline-capable and non-blocking. The Buddy only watches coding agents: it never sends commands or prompts to terminals.
 
-v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Poses, docks the panel along the bottom of the window and lets the Buddy roam there.
+v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Poses, docks the panel along the bottom of the window and lets the Buddy roam there. v0.2.1 adds one key, ⌘⇧B, that hides the panel and shows it again.
 
 ## 2. MVP scope
 
@@ -347,7 +347,7 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 | A tall panel draws the new Buddy | Yes, with the v0.1.0 right-dock layout shown for a moment at 200, 224, 240, 352 and 360 px: the title row, a centered Pose of 160, 192, 192, 320 and 320 px, the lines, bars and buttons under it, and no roaming. At 224 and 352 px the Pose leaves 16 px on each side, and the panel's edge cut 2 px off the Badge. The Badge now hangs no farther than that edge, and a second look at both widths showed it whole. |
 | The Badge stays clear of the ears while the Buddy roams | Yes, for the working and pet Badges, on the walk, idle, groom and happy Poses. |
 
-The key's host checks ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `herdr-app do`. The person then pressed ⌘⇧B in that window and reported that it works.
+v0.2.1 has no issues of its own: pull request [#27](https://github.com/justmaocom/herdr-buddy/pull/27) carries it. Its host checks, for the key, ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `herdr-app do`. The person then pressed ⌘⇧B in that window and reported that it works.
 
 | Check | Result |
 |---|---|
@@ -367,7 +367,7 @@ The key's host checks ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `
 Still open:
 
 - whether 320 px keeps the Pose crisp on a 2× display, where a 360 px tall panel draws it at 640 physical px (M2);
-- where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 and v0.2.0 ship with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
+- where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0, v0.2.0 and v0.2.1 ship with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 and the 2026-12-03 checks ran at zoom 1, where both readings agree;
 - whether the host honors the 60 ms frame delays the happy Pose uses. What the walk loop showed on 2026-12-04 fits its 80 and 90 ms delays;
 - whether the key shows a hidden panel after a restart;

@@ -37,7 +37,7 @@ Herdr docks the panel into the shown layout the first time it sees the mod folde
 
 The panel docks as a strip across the bottom of the window, 160 px tall. Drag its edge to resize it. Hide and show it with ⌘⇧B or with your layout's own controls. In the strip, everything sits in one row. If you move the panel to the side of your layout, where it is taller than it is wide, it lays out as one column that fits widths of 200 to 360 px.
 
-An install from before the key gets it the same way: copy the mod folder again, then add the key.
+An install older than v0.2.1 gets the key the same way: copy the mod folder again, then add the key.
 
 ### Upgrade from v0.1.0
 
