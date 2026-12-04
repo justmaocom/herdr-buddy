@@ -50,11 +50,8 @@ otto..
 ` },
 };
 
-// A Pose: a base grid, parts that redraw one rectangle of it, and the frames to show in order.
-// A frame is the base with its parts drawn in order, then its rows [from, to] moved by dy (vacated rows go transparent).
-const POSES = {
-  idle: {
-    base: `
+// The Buddy sitting, facing the viewer: idle, and groom from the same spot.
+const SITTING = `
 ................................
 ................................
 ................................
@@ -87,7 +84,14 @@ const POSES = {
 ....ottsowwwwwsswwwwwosssootto..
 ....otssowwswwoowwswwosssotto...
 .....oooooooooooooooooooooo.....
-`,
+`;
+
+// A Pose: a base grid, parts that redraw one rectangle of it, and the frames to show in order.
+// A frame is the base with its parts drawn in order, then its rows [from, to] moved by dy (vacated rows go transparent).
+// still: false gives the Pose no .svg (the panel shows it only in motion); mirror also writes the frames flipped, under that name.
+const POSES = {
+  idle: {
+    base: SITTING,
     parts: {
       ...TAIL,
       blink: { x: 8, y: 11, rows: `
@@ -359,6 +363,267 @@ wwww______wwww
       { parts: ["dry"], ms: 820 },
     ],
   },
+  // A gallop seen from the side. The panel slides the square 32 px a second; a planted paw steps 3 px back a frame to match.
+  "walk-right": {
+    still: false,
+    mirror: "walk-left",
+    base: `
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+.............oo..........oo.....
+............owwo........owwo....
+............owpwo......owpwo....
+...........owppwoooooooowppwo...
+...oo......owpwwtdtddtdtwwpwo...
+..oddo.....owwwwwwtddtwwwwwwo...
+.otto......owwwwoowttwwwoowwo...
+.odto......owwwohoowwwwohoowo...
+.otto......owwwoooowwwwoooowo...
+..otto.....owwwoohowwwwoohowo...
+..odto....owwwwwoowwnnwwoowwwo..
+...ottooooowppwwwowoowowwppo....
+...ottdttdttowwwwwwowwowwwwo....
+...owtdttdtwwwwwwwwwwwwwoo......
+...owwtdttdtwwwwwwwwwwooo.......
+...owwwwtdtwwwwwwwwwwwo.........
+...oswwwwwwwwwwwwwwwwwo.........
+...oswwwwwwwwwwwwwwwwwo.........
+....osswwwwwwwwwwwwwwo..........
+.....oooooooooooooooo...........
+................................
+................................
+................................
+................................
+................................
+`,
+    parts: {
+      // The legs, one part per phase: front paws land, then hind paws, then all four leave the ground.
+      contact: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+..oswwwwwwwwwwwwwwwwwo..........
+.owwwoooooooooooowwwo...........
+.owwo.........ossowwwo..........
+..oo...........ossowwwo.........
+................ossowwwo........
+................ossowwwwo.......
+.................ooooooo........
+` },
+      stance: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+....osswwwwwwwwwwwwwwo..........
+..ossowwwoooooooowwwo...........
+..ossowwwo...ossowwwo...........
+..ossowwwwo..ossowwwo...........
+...ooooooo...ossowwwo...........
+.............ossowwwwo..........
+..............ooooooo...........
+` },
+      gather: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+....osswwwwwwwwwwwwwwo..........
+..ossowwwoooooooowwwo...........
+...ossowwwo.ossowwwo............
+....ossowwwossowwwo.............
+.....ossowwwoowwwo..............
+.....ossowwwwowwwwo.............
+......oooooooooooo..............
+` },
+      push: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+....osswwwwwwwwwwwwwwo..........
+..ossowwwoooooooowwwo...........
+..ossowwwo......owwwo...........
+..ossowwwo.....owwwo............
+..ossowwwo......ooo.............
+..ossowwwwo.....................
+...ooooooo......................
+` },
+      // The back flexes as the hind paws land under the belly.
+      arch: { x: 6, y: 17, rows: `
+_ooo
+otdt
+` },
+      drive: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+....osswwwwwwwwwwwwwwwoo........
+...osowwwoooooooooooowwwo.......
+...osowwwo..........owwwwo......
+..osowwwo............oooo.......
+.osowwwo........................
+.osowwwwo.......................
+..oooooo........................
+` },
+      flight: { x: 0, y: 24, rows: `
+...oswwwwwwwwwwwwwwwwwo.........
+..oosswwwwwwwwwwwwwwwwooo.......
+.owwsoooooooooooooooowwwwo......
+.owwo...............owwwwwo.....
+..oo.................ooooo......
+................................
+................................
+................................
+` },
+      // Ears and tail follow the body a frame late: up as it lands, back as it lifts.
+      earsUp: { x: 12, y: 6, rows: `
+.oo..........oo.
+owwo........owwo
+` },
+      earsBack: { x: 12, y: 7, rows: `
+oo..........oo..
+` },
+      tailHigh: { x: 1, y: 10, rows: `
+..oo..
+.oddo.
+otto..
+odto..
+otto..
+odto..
+.otto.
+.odto.
+` },
+      tailLow: { x: 1, y: 10, rows: `
+......
+......
+..oo..
+.oddo.
+otto..
+odto..
+.otto.
+.odto.
+` },
+      tailFwd: { x: 1, y: 10, rows: `
+......
+...oo.
+..oddo
+.otto.
+odto..
+otto..
+.otto.
+.odto.
+` },
+      tailBack: { x: 1, y: 10, rows: `
+......
+.oo...
+oddo..
+otto..
+odto..
+otto..
+.otto.
+.odto.
+` },
+    },
+    timeline: [
+      { parts: ["contact", "earsUp", "tailHigh"], ms: 90 },
+      { parts: ["stance"], ms: 90 },
+      { parts: ["gather", "arch", "tailFwd"], ms: 80 },
+      { parts: ["push", "arch"], ms: 80 },
+      { parts: ["drive", "earsBack", "tailLow"], shift: HOP(-1), ms: 80 },
+      { parts: ["flight", "tailBack"], shift: HOP(-1), ms: 80 },
+    ],
+  },
+  // Sits where idle sits, lifts a front paw, licks it, wipes a cheek, puts it back. The panel shows two loops.
+  groom: {
+    still: false,
+    base: SITTING,
+    parts: {
+      ...TAIL,
+      // Where the lifted leg stood, the belly in shadow.
+      legGone: { x: 9, y: 25, rows: `
+oooooo_
+sssssso
+sssssso
+sssssso
+sssssso
+sssssso
+` },
+      lift: { x: 9, y: 28, rows: `
+wwsww
+ooooo
+sssss
+` },
+      pawChest: { x: 8, y: 20, rows: `
+_ooooo_
+owswswo
+owwwwwo
+_owwwo_
+_owwwo_
+` },
+      pawMouth: { x: 8, y: 17, rows: `
+_ooooo_
+owswswo
+owwwwwo
+_owwwo_
+_owwwo_
+_owwwo_
+_owwwo_
+_owwwo_
+` },
+      tongue: { x: 14, y: 17, rows: `
+nn
+n_
+` },
+      cheekLow: { x: 3, y: 14, rows: `
+_ooooo____
+owswswo___
+owwwwwo___
+_owwwwwo__
+__owwwwo__
+___owwwo__
+____owwwo_
+_____owwwo
+______owwo
+______owwo
+______owwo
+` },
+      cheekHigh: { x: 2, y: 11, rows: `
+_ooooo_____
+owswswo____
+owwwwwo____
+owwwwwwo___
+_owwwwwo___
+__owwwwo___
+___owwwwo__
+____owwwwo_
+_____owwwo_
+______owwwo
+______owwwo
+______owwwo
+______owwwo
+______owwwo
+` },
+      content: { x: 8, y: 11, rows: `
+wwww______wwww
+wwww______wwww
+owwo______owwo
+woow______woow
+wwww______wwww
+` },
+    },
+    timeline: [
+      { parts: ["lift"], ms: 100 },
+      { parts: ["legGone", "pawChest"], ms: 100 },
+      { parts: ["legGone", "pawMouth", "content"], ms: 160 },
+      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
+      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
+      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
+      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
+      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
+      { parts: ["legGone", "pawMouth", "content"], ms: 100 },
+      { parts: ["legGone", "pawMouth", "content", "tongue"], ms: 120 },
+      { parts: ["legGone", "pawMouth", "content"], ms: 140 },
+      { parts: ["legGone", "cheekLow", "content"], ms: 120 },
+      { parts: ["legGone", "cheekHigh", "content"], ms: 160 },
+      { parts: ["legGone", "cheekLow", "content"], ms: 120 },
+      { parts: ["legGone", "pawChest"], ms: 110 },
+      { parts: ["lift"], ms: 100 },
+      { ms: 110 },
+    ],
+  },
 };
 
 const BADGES = {
@@ -604,18 +869,24 @@ function gif(grids, delays) {
   return Buffer.from(out);
 }
 
-// Frame delays per Pose in ms, for tests that decode the GIFs.
-export const TIMELINES = Object.fromEntries(Object.entries(POSES).map(([name, p]) => [name, p.timeline.map((f) => f.ms)]));
+// One entry per .gif file: a Pose, and its mirror image when it has one.
+const ANIMATIONS = Object.entries(POSES).flatMap(([name, pose]) => {
+  const own = { name, grids: frames(name, pose), delays: pose.timeline.map((f) => f.ms), still: pose.still ?? true };
+  const flipped = { ...own, name: pose.mirror, grids: own.grids.map((g) => g.map((row) => [...row].reverse().join(""))) };
+  return pose.mirror ? [own, flipped] : [own];
+});
+
+// Frame delays per .gif file in ms, for tests that decode the GIFs.
+export const TIMELINES = Object.fromEntries(ANIMATIONS.map(({ name, delays }) => [name, delays]));
 
 // The host's svg() tints a Badge only when the SVG sets no fill of its own.
 const badge = (name, grid) => svg(9, 9 * BADGE_SCALE, `${runsOf(parse(name, grid, ".#", 9), "#")}\n`);
 
 export function render() {
   const files = {};
-  for (const [name, pose] of Object.entries(POSES)) {
-    const grids = frames(name, pose);
-    files[`${name}.svg`] = still(grids[0]);
-    files[`${name}.gif`] = gif(grids, TIMELINES[name]);
+  for (const { name, grids, delays, still: hasStill } of ANIMATIONS) {
+    if (hasStill) files[`${name}.svg`] = still(grids[0]);
+    files[`${name}.gif`] = gif(grids, delays);
   }
   for (const [name, grid] of Object.entries(BADGES)) files[`badge/${name}.svg`] = badge(name, grid);
   return files;

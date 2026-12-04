@@ -4,11 +4,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { render, TIMELINES } from "../scripts/art.mjs";
 import { deriveMood } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState } from "../mods/herdr-buddy/lib/model.js";
-import { ACTIONS, LOW_NEED, POSE_GRID } from "../mods/herdr-buddy/lib/constants.js";
+import { ACTIONS, GROOM_TICKS, LOW_NEED, POSE_GRID, ROAM_TICK_MS } from "../mods/herdr-buddy/lib/constants.js";
 
 const ASSETS = new URL("../mods/herdr-buddy/assets/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ASSETS));
 const POSES = Object.keys(TIMELINES);
+// The Poses with a still; the ones the Buddy roams in have none.
+const STILLS = POSES.filter((pose) => `${pose}.svg` in render());
+const loopMs = (pose) => TIMELINES[pose].reduce((sum, ms) => sum + ms);
 
 const fresh = createInitialState(0);
 const stateWith = (buddy) => ({ buddy: { ...fresh.buddy, ...buddy }, settings: { ...fresh.settings, agentSync: true } });
@@ -104,14 +107,14 @@ test("every Pose and Badge deriveMood returns has its files", () => {
 });
 
 test("every still has the same frame and stands on the bottom row", () => {
-  for (const pose of POSES) {
+  for (const pose of STILLS) {
     const svg = read(`${pose}.svg`).toString();
     assert.ok(svg.includes(`viewBox="0 0 ${POSE_GRID} ${POSE_GRID}" width="320" height="320" shape-rendering="crispEdges"`), pose);
     assert.match(svg, new RegExp(`<rect [^>]*y="${POSE_GRID - 1}"`), `${pose}: nothing on the bottom row`);
   }
 });
 
-test("every GIF loops forever through its timeline, and its first frame is the still", () => {
+test("every GIF loops forever through its timeline, and a still is its GIF's first frame", () => {
   for (const pose of POSES) {
     const { width, height, loop, frames, palette } = gif(pose);
     assert.deepEqual([width, height, loop], [320, 320, 0], `${pose}: size and loop`);
@@ -121,18 +124,35 @@ test("every GIF loops forever through its timeline, and its first frame is the s
       assert.deepEqual([f.x, f.y, f.w, f.h, f.disposal], [0, 0, width, height, 2], `${pose}: every frame is whole and cleared after`);
       assert.ok(f.delay >= 60 && f.transparent !== null, `${pose}: a frame shorter than 60 ms or without transparency`);
     }
+    if (!STILLS.includes(pose)) continue;
     const [{ pixels, transparent }] = frames, still = stillPixels(read(`${pose}.svg`).toString()), scale = width / POSE_GRID;
     const at = pixels.findIndex((c, i) => (c === transparent ? null : palette[c]) !== still[Math.floor(i / width / scale)][Math.floor((i % width) / scale)]);
     assert.equal(at, -1, `${pose}: frame 0 differs from ${pose}.svg at pixel (${at % width}, ${Math.floor(at / width)})`);
   }
 });
 
-test("every GIF colour is a fill of its Pose's still, or the transparent entry", () => {
+test("every GIF colour is a fill of a still, its own when it has one, or the transparent entry", () => {
+  const fills = (poses) => new Set(poses.flatMap((pose) => Array.from(read(`${pose}.svg`).toString().matchAll(/fill="(#[0-9a-f]{6})"/g), (m) => m[1])));
   for (const pose of POSES) {
-    const { palette, frames } = gif(pose);
-    const fills = new Set(Array.from(read(`${pose}.svg`).toString().matchAll(/fill="(#[0-9a-f]{6})"/g), (m) => m[1]));
+    const { palette, frames } = gif(pose), allowed = fills(STILLS.includes(pose) ? [pose] : STILLS);
     palette.forEach((color, i) => {
-      if (i !== frames[0].transparent) assert.ok(fills.has(color), `${pose}.gif: palette entry ${i} ${color} is not a fill in ${pose}.svg`);
+      if (i !== frames[0].transparent) assert.ok(allowed.has(color), `${pose}.gif: palette entry ${i} ${color} is not a fill of a still`);
     });
   }
+});
+
+test("a run covers a spot in whole loops, and a groom is two loops", () => {
+  assert.equal(ROAM_TICK_MS % loopMs("walk-right"), 0, "walk-right");
+  assert.equal(2 * loopMs("groom"), GROOM_TICKS * ROAM_TICK_MS, "groom");
+});
+
+test("walk-left is walk-right seen in a mirror", () => {
+  const right = gif("walk-right"), left = gif("walk-left"), { width } = right;
+  const color = ({ palette }, { pixels, transparent }, i) => (pixels[i] === transparent ? null : palette[pixels[i]]);
+  assert.deepEqual(left.frames.map((f) => f.delay), right.frames.map((f) => f.delay));
+  right.frames.forEach((frame, n) => {
+    const at = frame.pixels.findIndex((_, i) => color(right, frame, i) !== color(left, left.frames[n], i - (i % width) + width - 1 - (i % width)));
+    assert.equal(at, -1, `frame ${n} is not mirrored at pixel (${at % width}, ${Math.floor(at / width)})`);
+  });
+  assert.notDeepEqual(left.frames[0].pixels, right.frames[0].pixels, "the walk has a side");
 });
