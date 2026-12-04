@@ -8,7 +8,7 @@ A pixel-art cat named Mochi lives in a strip docked along the bottom of the wind
 
 Herdr docks the panel as a strip across the full width of the window at the very bottom, 160 px tall. The panel is wide when its width is greater than its height, otherwise tall, and the two shapes lay out differently. Until the first size report, it lays out as the 160 px strip. The background is `theme().surface`. The content has 16 px of padding. Text is 13 px in `theme().foreground`, and every muted line uses `theme().muted`. The panel scrolls when its content does not fit.
 
-The Pose is a square pixel-art cat at the largest whole multiple of 32 px that fits the panel's shorter side minus 32 px, never below 32. That is 128 px in the 160 px strip, and 160, 192 and 320 px in tall panels 200, 240 and 360 px wide. When the Mood has a Badge, a 27 px Badge tinted `theme().accent` sits at the Pose's top and hangs 18 px past its right edge, clear of the ears.
+The Pose is a square pixel-art cat at the largest whole multiple of 32 px that fits the panel's shorter side minus 32 px, never below 32. That is 128 px in the 160 px strip, and 160, 192 and 320 px in tall panels 200, 240 and 360 px wide. When the Mood has a Badge, a 27 px Badge tinted `theme().accent` sits at the Pose's top and hangs 18 px past its right edge, clear of the ears. In a tall panel whose width leaves the Pose less than 18 px on each side, it hangs only as far as the panel's edge.
 
 A wide panel is one row with no title. Its blocks sit 24 px apart, aligned to the top, and every line is 20 px tall. On a narrow window the blocks wrap onto more rows. Left to right:
 

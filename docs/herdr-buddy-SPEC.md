@@ -77,7 +77,7 @@ A tall panel shows, top to bottom:
 4. Four buttons: Pet, Feed, Play, and Sleep/Wake (one toggle).
 5. An Agent status line.
 
-In both shapes, the Agent status line shows only when agent sync is on, even while the Buddy is asleep. The Pose is square, at the largest whole multiple of 32 px that fits: the height minus 32 in a wide panel (128 px in the 160 px strip), the width minus 32 in a tall one (160 px at 200, 192 px at 240, 320 px at 360), never below 32. Each art pixel then covers whole screen pixels at 1×. The Badge is 27 px, at the Pose's top, and hangs 18 px past the Pose's right edge so it clears the ears.
+In both shapes, the Agent status line shows only when agent sync is on, even while the Buddy is asleep. The Pose is square, at the largest whole multiple of 32 px that fits: the height minus 32 in a wide panel (128 px in the 160 px strip), the width minus 32 in a tall one (160 px at 200, 192 px at 240, 320 px at 360), never below 32. Each art pixel then covers whole screen pixels at 1×. The Badge is 27 px, at the Pose's top, and hangs 18 px past the Pose's right edge so it clears the ears. In a tall panel it hangs no farther than the panel's edge: min(18, (width − side) / 2) px.
 
 Behavior:
 
@@ -341,6 +341,7 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 | Reduced motion shows the still and stops roaming | Yes, with the person clicking. With the setting on and the window active, 23 shots over 17 s gave one `frame` and one place: the idle still on spot 9, under the working Badge. With it off again, the Buddy ran within 3 s. |
 | A Pose in an inactive window holds its place too | Yes. After another app came to the front, 11 shots over 8 s gave one `frame` and one place. |
 | The settings view fits the strip | Yes, at 172 px: the Name block, the three settings, Reset, Done and ⚙ in one row, with nothing clipped and no scrollbar. |
+| A tall panel draws the new Buddy | Yes, with the v0.1.0 right-dock layout shown for a moment at 200, 224, 240, 352 and 360 px: the title row, a centered Pose of 160, 192, 192, 320 and 320 px, the lines, bars and buttons under it, and no roaming. At 224 and 352 px the Pose leaves 16 px on each side, and the panel's edge cut 2 px off the Badge. The Badge now hangs no farther than that edge, and a second look at both widths showed it whole. |
 | The Badge stays clear of the ears while the Buddy roams | Yes, for the working and pet Badges, on the walk, idle, groom and happy Poses. |
 
 **M4 (v0.2+), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.

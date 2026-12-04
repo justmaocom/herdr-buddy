@@ -358,6 +358,16 @@ test("the Pose is the largest multiple of 32 px that fits the panel's short side
   }
 });
 
+test("the Badge hangs 18 px past the Pose, or only as far as a tall panel's edge", () => {
+  for (const [size, out] of [[undefined, 18], [TALL, 18], [{ width: 224, height: 600 }, 16], [{ width: 352, height: 900 }, 16]]) {
+    reset();
+    const p = open(size);
+    host.store[KEY] = stored({ sleeping: true });
+    const badge = nodes(byId(p.render(), "pose")).find((n) => n.kind === "svg");
+    assert.equal(arg(badge, "right"), -out, JSON.stringify(size));
+  }
+});
+
 test("the Pose plays its .gif, and with Reduced motion shows the .svg still of the same Pose", () => {
   for (const [buddy, pose] of [[{}, "idle"], [{ sleeping: true }, "sleep"], [{ fullness: 10 }, "sad"]]) {
     for (const reducedMotion of [false, true]) {

@@ -39,7 +39,7 @@ const KEY = "herdr-buddy.state.v1";
 const ASSETS = "mods/herdr-buddy/assets";
 // svg() rasterizes at the drawn size, so a 9×9 Badge stays crisp only at multiples of 9.
 const BADGE = 27;
-// The ears fill the Pose's top corners, so the Badge hangs this far past its right edge.
+// The ears fill the Pose's top corners, so the Badge hangs this far past its right edge, or as far as a tall panel's edge lets it.
 const BADGE_OUT = 18;
 // One line of 13 px text: the wide strip pins it so its blocks fit, and an empty message line keeps it.
 const LINE = "20px";
@@ -285,7 +285,7 @@ export default class Buddy extends View {
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
       .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side))
       .when(badge, (el) =>
-        el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-BADGE_OUT).text_color(t.accent)),
+        el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-Math.min(BADGE_OUT, (this.size.width - side) / 2)).text_color(t.accent)),
       );
     return [
       // The wide row's yard takes the width the other blocks leave, and the Buddy moves along it.
