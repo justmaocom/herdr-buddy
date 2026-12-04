@@ -1,7 +1,7 @@
 # Herdr Buddy — Development Specification
 
 - Status: Accepted design, before M0 (grilled 2026-11-27)
-- Version: v0.1.0
+- Version: v0.2.0
 - Repository / Mod ID: `herdr-buddy`
 - Tagline: Your little coding companion.
 - Target: Herdr App Desktop, developed against 0.1.18; JavaScript ES modules, GPUI Kit / GPUI Base
@@ -12,7 +12,7 @@
 
 An interactive Buddy (a virtual cat) inside Herdr App. People care for it, it grows through that care, and it reacts to the Agent status of the shown space. It is local-first, offline-capable and non-blocking. The Buddy only watches coding agents: it never sends commands or prompts to terminals.
 
-v0.1.0 is published to herdr.dev/mods.
+v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Poses, docks the panel along the bottom of the window and lets the Buddy roam there.
 
 ## 2. MVP scope
 
@@ -26,8 +26,8 @@ v0.1.0 is published to herdr.dev/mods.
 | F06 | P0 | Local persistence through restart, hot reload and layout switches. |
 | F07 | P0 | Optional Agent status of the shown space, read only. |
 | F08 | P0 | In-panel settings: rename, agent sync, Freeze time, reduced motion, two-step reset. |
-| F09 | v0.2+ | Compact panel and a draggable in-app floating window sharing the same Buddy. |
-| F10 | v0.2+ | Level-up celebration animation, zh-TW, more species, cosmetics, achievements. |
+| F09 | Later | Compact panel and a draggable in-app floating window sharing the same Buddy. |
+| F10 | Later | Level-up celebration animation, zh-TW, more species, cosmetics, achievements. |
 | F11 | Later | OS-level desktop overlay, cross-device sync; needs a separate feasibility review. |
 
 The MVP has no server, LLM API, account, inventory or currency, and no pet death. It sends no notifications outside the panel and runs no background helper process. The UI is English only, with all strings in `strings.js`.
@@ -312,7 +312,7 @@ v0.1.0 is tracked as GitHub issues. "Blocked by" lists the direct dependencies s
 | A missing image path is harmless | Yes. It draws an empty box, with no error in `herdr-app status` and a passing check. |
 | `herdr-app check` passes | Yes, on both the repo folder and the synced folder. |
 
-The host checks for the animated Buddy and the bottom dock ran on 2026-12-03 against Herdr 0.1.18 on macOS, with the window on a 1× display at zoom 1. §3 holds the resulting rules.
+v0.2.0 has no issues of its own: pull request [#26](https://github.com/justmaocom/herdr-buddy/pull/26) carries it. Its host checks, for the animated Buddy and the bottom dock, ran on 2026-12-03 against Herdr 0.1.18 on macOS, with the window on a 1× display at zoom 1. §3 holds the resulting rules.
 
 | Check | Result |
 |---|---|
@@ -344,7 +344,7 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 | A tall panel draws the new Buddy | Yes, with the v0.1.0 right-dock layout shown for a moment at 200, 224, 240, 352 and 360 px: the title row, a centered Pose of 160, 192, 192, 320 and 320 px, the lines, bars and buttons under it, and no roaming. At 224 and 352 px the Pose leaves 16 px on each side, and the panel's edge cut 2 px off the Badge. The Badge now hangs no farther than that edge, and a second look at both widths showed it whole. |
 | The Badge stays clear of the ears while the Buddy roams | Yes, for the working and pet Badges, on the walk, idle, groom and happy Poses. |
 
-**M4 (v0.2+), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.
+**M4 (later), no issues yet:** floating and compact modes, a level-up celebration animation, zh-TW, more species and cosmetics, all only after v0.1 has been lived with.
 
 ## 12. References
 
@@ -355,7 +355,7 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 Still open:
 
 - whether 320 px keeps the Pose crisp on a 2× display, where a 360 px tall panel draws it at 640 physical px (M2);
-- where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 ships with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
+- where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 and v0.2.0 ship with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 and the 2026-12-03 checks ran at zoom 1, where both readings agree;
 - whether the host honors the 60 ms frame delays the happy Pose uses. What the walk loop showed on 2026-12-04 fits its 80 and 90 ms delays;
 - what a playing Pose costs in the active window (T10). The README's v0.1.0 numbers measured the bob, which is gone.
