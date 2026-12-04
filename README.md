@@ -6,7 +6,7 @@ Your little coding companion. Herdr Buddy is a pixel-art cat that lives in a str
 
 ## Install
 
-Herdr Buddy was built and tested on Herdr App 0.1.18. Later versions are untested.
+Herdr Buddy was built and tested on Herdr App 0.1.18. Later versions are untested, except for the ⌘⇧B key's action, `mod.open`, which was run on 0.1.20 without pressing the key.
 
 Herdr docks the panel into the shown layout the first time it sees the mod folder. Herdr replaces its own layouts on every start, and a dock into one of them is untested. Show a layout of your own before you add the folder.
 
@@ -29,7 +29,15 @@ Herdr docks the panel into the shown layout the first time it sees the mod folde
    herdr-app check ~/.config/herdr-app/mods/herdr-buddy
    ```
 
-The panel docks as a strip across the bottom of the window, 160 px tall. Drag its edge to resize it. Hide and show it with your layout's own controls. In the strip, everything sits in one row. If you move the panel to the side of your layout, where it is taller than it is wide, it lays out as one column that fits widths of 200 to 360 px.
+4. Add the key from [`keys.json`](keys.json) to the `global` section of `~/.config/herdr-app/keys.json`. ⌘⇧B then hides the panel and shows it again. It is a macOS key. On Linux and Windows, bind a key of your own to the same action.
+
+   ```json
+   "cmd-shift-b": "mod.open:herdr-buddy"
+   ```
+
+The panel docks as a strip across the bottom of the window, 160 px tall. Drag its edge to resize it. Hide and show it with ⌘⇧B or with your layout's own controls. In the strip, everything sits in one row. If you move the panel to the side of your layout, where it is taller than it is wide, it lays out as one column that fits widths of 200 to 360 px.
+
+An install from before the key gets it the same way: copy the mod folder again, then add the key.
 
 ### Upgrade from v0.1.0
 
@@ -58,6 +66,7 @@ Four buttons care for the cat. A click on the cat is the same as **Pet**.
 ## Resource use and privacy
 
 - The mod uses no network, runs no programs (`exec` or `hc`), and never reads or writes a terminal. It has no telemetry.
+- The key opens the mod as a 1 px overlay that runs Herdr's `layout.toggle` on the panel and closes itself at once. That is the only command the mod runs.
 - It stores one value under the key `herdr-buddy.state.v1` in Herdr's `shared.json`: the name, the three Needs, XP, whether the cat sleeps, four timestamps and the three settings. Other mods can read that key.
 - It has two repeating timers. The 60 s timer does nothing while the Herdr window is not visible. The 1 s timer does nothing unless the cat is roaming, and redraws only when a run or a pause starts. After each care action, a 2 s timer clears the message.
 - It writes on each accepted care action and setting change. While the window is visible, it also writes about every 20 to 30 minutes while the cat is awake, and every 2 minutes while it sleeps until Energy is full.

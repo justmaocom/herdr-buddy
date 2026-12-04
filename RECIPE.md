@@ -80,7 +80,7 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
 - The Agent status is the status Herdr reports for the shown space, the most urgent of its coding agents. Herdr reports done when an agent finishes in a tab nobody is looking at, and turns it idle once you show that tab. Celebrating therefore lasts until you look. Switching spaces changes the line at once. The line stays while the cat sleeps.
 - With Agent sync off, the cat ignores coding agents: no agent Moods and no line.
 - Each Pose's GIF loops by itself. Herdr plays a GIF only while its window is the active window and holds the frame otherwise. Reduced motion shows the still of the same Pose instead, keeps the cat in place and adds no `transition`.
-- There are no keys. Only the name field takes the keyboard, and only after you click it. Enter or ✓ saves a valid name. ✕ puts back the stored name. A name is 1 to 24 characters after trimming, with no control characters.
+- One key, ⌘⇧B on macOS, hides the panel and shows it again, in whichever layout holds it. In the panel, only the name field takes the keyboard, and only after you click it. Enter or ✓ saves a valid name. ✕ puts back the stored name. A name is 1 to 24 characters after trimming, with no control characters.
 - **Reset** asks first. **Confirm reset** brings back a new Mochi with default settings. **Cancel** or leaving the settings view keeps everything.
 - The Buddy belongs to the app home. Every copy of the panel shows the same one, and it comes back after a restart, a reload or a layout switch.
 
@@ -95,11 +95,11 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
 
 ## Built from
 
-- `mods/herdr-buddy/mod.json` is `{"place":"bottom","size":160}`. There is no layout file, no `keys.json` and no props. The mod uses no shipped mods.
+- `mods/herdr-buddy/mod.json` is `{"place":"bottom","size":160,"overlay":{"kind":"window","frame":"none","width":1,"height":1}}`. `keys.json`, beside `mods/`, is `{"global":{"cmd-shift-b":"mod.open:herdr-buddy"}}`. There is no layout file, and the only prop read is `overlay`. The mod uses no shipped mods.
 - `main.js` exports a `View` named `Buddy` with `init` and `render`. Besides its own `lib/` modules, it imports only these:
   - `View`, `div`, `image` and `svg` from `gpui-kit`.
   - `Input`, `InputState`, `Progress`, `ProgressIndicator`, `ProgressTrack`, `h_flex` and `v_flex` from `gpui-base`.
-  - `checking`, `settings`, `setShared`, `shared`, `spaces`, `theme` and `window` from `herdr`.
+  - `checking`, `closeOverlay`, `layout`, `props`, `run`, `settings`, `setShared`, `shared`, `spaces`, `theme` and `window` from `herdr`.
 - `lib/` holds the rules as pure functions that never import `herdr`, so `node --test` runs them as they are:
   - `model.js` has `createInitialState(now)`, `normalizeState(raw, now)`, `validateName` and `levelOf`.
   - `engine.js` has `advanceTime`, `tick`, `setFreezeTime`, `applyAction`, `needsChanged` and `deriveMood`.
@@ -113,14 +113,14 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
   ```
 
   Needs are stored as fractions and shown rounded. Times are Unix ms. Level, Mood, the Reaction, the Agent status and roaming are never stored.
-- `render` shows `advanceTime(stored, now)` and never writes. `init` writes the normalized state once if it differs from the stored one, which also starts a new Buddy's clock. After the `checking()` guard, `init` starts two timers. `cx.timer.every(60000)` returns early unless `window()?.visible`, and otherwise writes `tick(...)` when a rounded Need changed. `cx.timer.every(1000)` returns early unless the last render allowed roaming. Otherwise it calls `stepRoam(roam, cells, Math.random)`, and for a new object it notes the time and re-renders. A care action reads the latest state, applies `applyAction`, writes only when accepted, and starts `cx.timer.after(2000)` to clear the message.
+- `render` shows `advanceTime(stored, now)` and never writes. `init` writes the normalized state once if it differs from the stored one, which also starts a new Buddy's clock. After the `checking()` guard, a copy with `props()?.overlay` is the key's: it runs `layout.toggle` on every block of `layout()` whose `content.mod` is `herdr-buddy`, calls `closeOverlay(overlay)` and returns before any write or timer. Any other copy then starts two timers. `cx.timer.every(60000)` returns early unless `window()?.visible`, and otherwise writes `tick(...)` when a rounded Need changed. `cx.timer.every(1000)` returns early unless the last render allowed roaming. Otherwise it calls `stepRoam(roam, cells, Math.random)`, and for a new object it notes the time and re-renders. A care action reads the latest state, applies `applyAction`, writes only when accepted, and starts `cx.timer.after(2000)` to clear the message.
 - The Agent status is `spaces().find((s) => s.active)?.status ?? "none"`, read in `render` only while Agent sync is on. There is no `agents()` call and no polling. Herdr re-renders the mod when `spaces()` changes.
 - The root `v_flex` has `.on_size_change`, which stores the width and height, each divided by `settings().zoom`. Until the first report, the size is `{ width: Infinity, height: 160 }`. The panel is wide when the width is greater than the height. The Pose side is `max(1, floor((shorter side − 32) / 32)) × 32`.
 - Each render decides whether the cat may roam, from the five conditions above. When it may not, or when its spot is past `cells`, `render` replaces the roam with `settleRoam(roam, now − start, cells)`, where `start` is when the current run, sit or groom began. The file drawn is `walk-right.gif` or `walk-left.gif` during a run, `groom.gif` during a groom, and otherwise the Mood's Pose: `<pose>.gif`, or `<pose>.svg` with Reduced motion on.
 - In a wide panel the yard is a `relative` `div` with `flex_1`, `min_w(side)` and `h(side)`. Its own `.on_size_change` sets `cells` to `max(0, floor(width / zoom / side) − 1)`. The Pose's container sits in it with `absolute`, `top(0)` and `left(at × side)`. With Reduced motion off, the container carries `.transition("left", policy)`, with `{ duration: |at − from| × 1000, easing: "linear" }` during a run and `{ duration: 200, easing: "linear" }` otherwise. In a tall panel the container is `relative` and `flex_none` in the column, with no transition. No element uses `loop`, `frames` or `spin`.
 - The art is generated. `scripts/art.mjs` holds the palette, a grid of `.` and `#` for each of the ten Badges, and for each Pose a 32-row base grid, named parts and a timeline. The base uses one character per color and `.` for transparent. A part redraws one rectangle of the grid at its `x` and `y`, and `_` in a part keeps the pixel under it. A frame is `{ ms, parts?, shift? }`: the base with its parts drawn in order, then the rows `shift.rows` moved by `shift.dy`. Every `ms` is a multiple of 10 and at least 60, and the script refuses a Pose with more than 24 frames. A Pose with `still: false` gets no SVG, and one with `mirror` also writes its frames flipped under that name.
 - The script's own GIF encoder, with no dependency, writes each GIF at 320 by 320 px: one global color table with entry 0 transparent, every frame whole and cleared before the next (disposal 2), and a NETSCAPE block that loops forever. It writes the first frame of each Mood Pose as the SVG still: `<rect>` runs with `viewBox="0 0 32 32"`, `width` and `height` 320, and `shape-rendering="crispEdges"`. `image()` draws the GIFs and stills. The ten Badges are SVG masks in `assets/badge/`, drawn with `svg()`.
-- No network, no `exec`, no `hc` and no terminal reads or writes. The only write is the shared key.
+- No network, no `exec`, no `hc` and no terminal reads or writes. The only write is the shared key, and the only command is `layout.toggle`.
 
 ## Watch out
 
@@ -139,6 +139,7 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
 - Time math: cap elapsed time at 8 hours and count a negative elapsed time, after the clock moves back, as 0. When the cap applies, set `lastUpdatedAt` to now. Otherwise move it forward by whole minutes, so the partial minute carries over. A cooldown stamp in the future counts as no cooldown.
 - `main.js` divides every reported size by `settings().zoom`, as Herdr's `picker` mod does, while Herdr's guide calls the size logical px. Both readings agree at zoom 1. Other zooms are unchecked.
 - Herdr docks the panel into the shown layout the first time it sees the folder, then records the folder in `seen.json` and never docks it again. With `"place":"bottom"`, it wraps the layout's root in a new column and adds the Buddy block as that column's last child. A dock that already exists, such as a v0.1.0 dock on the right, stays where it is. The build was only tested with a personal layout shown, a `layout.clone` of `main`. Herdr replaces its shipped layouts on every start, and a dock into one is untested.
+- A mod command (`herdr-buddy.<command>`, read with `nextCommand()`) reaches shown copies only. With the panel hidden, Herdr answered `unknown command`, so such a key could hide the panel but never show it. `mod.open` starts a copy as the overlay in `mod.json` whatever the layout shows. With `"kind":"window"` the overlay takes no keyboard: `focused_pane` stayed the same, and no overlay was left open. Measured with Herdr 0.1.20. A flash of the 1 px overlay was not looked for.
 - A symlinked mod folder docks but never reloads on save. Copy the folder with `rsync` after each save.
 - `herdr-app check` writes `jsconfig.json` and `gpui-kit.d.ts` into the mod folder. Keep them out of git.
 - Other mods can read the shared key, so it holds only the name, numbers and settings. Two app processes on one home overwrite each other's writes.
@@ -146,6 +147,7 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
 ## Done when
 
 - `herdr-app check ~/.config/herdr-app/mods/herdr-buddy` passes, and `node --test` passes in the repo.
+- `herdr-app do mod.open --name herdr-buddy` hides the strip, and the same command shows it again. After each, `herdr-app status` lists no overlay and the same `focused_pane`.
 - With a personal layout shown, adding the folder docks the panel as a 160 px strip across the full width at the bottom of the window. No other layout file changes.
 - In the strip, the panel is one row with a 128 px Pose and ⚙ at the far right, and no text is cut off. In tall panels 200, 240 and 360 px wide, the Pose is 160, 192 and 320 px, and no text is cut off. The cat is crisp in both shapes.
 - While the window is active, each Pose moves: idle breathes and blinks, happy hops, sleep breathes under drifting Zs, and sad sheds a tear.
