@@ -6,7 +6,7 @@ Your little coding companion. Herdr Buddy is a pixel-art cat that lives in a str
 
 ## Install
 
-Herdr Buddy was built and tested on Herdr App 0.1.18. Later versions are untested, except for the ⌘⇧B key's action, `mod.open`, which was run on 0.1.20 without pressing the key.
+Herdr Buddy was built and tested on Herdr App 0.1.18. Later versions are untested, except for the ⌘⇧B key, which was tested on 0.1.20.
 
 Herdr docks the panel into the shown layout the first time it sees the mod folder. Herdr replaces its own layouts on every start, and a dock into one of them is untested. Show a layout of your own before you add the folder.
 

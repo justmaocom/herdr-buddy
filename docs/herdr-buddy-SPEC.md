@@ -347,7 +347,7 @@ The checks in the running Buddy ran on 2026-12-04 against the same build of Herd
 | A tall panel draws the new Buddy | Yes, with the v0.1.0 right-dock layout shown for a moment at 200, 224, 240, 352 and 360 px: the title row, a centered Pose of 160, 192, 192, 320 and 320 px, the lines, bars and buttons under it, and no roaming. At 224 and 352 px the Pose leaves 16 px on each side, and the panel's edge cut 2 px off the Badge. The Badge now hangs no farther than that edge, and a second look at both widths showed it whole. |
 | The Badge stays clear of the ears while the Buddy roams | Yes, for the working and pet Badges, on the walk, idle, groom and happy Poses. |
 
-The key's host checks ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `herdr-app do`. No key was pressed.
+The key's host checks ran on 2026-12-04 against Herdr 0.1.20 on macOS, through `herdr-app do`. The person then pressed ⌘⇧B in that window and reported that it works.
 
 | Check | Result |
 |---|---|
@@ -370,5 +370,5 @@ Still open:
 - where the first dock lands when the shown layout is a shipped one, as for a new user. v0.1.0 and v0.2.0 ship with it untested: the README has people show a layout of their own first, and the RECIPE lists it under Watch out;
 - whether `on_size_change` reports window px (`mods/picker` divides by `settings().zoom`) or logical px (`gpui-kit.d.ts`). M0 and the 2026-12-03 checks ran at zoom 1, where both readings agree;
 - whether the host honors the 60 ms frame delays the happy Pose uses. What the walk loop showed on 2026-12-04 fits its 80 and 90 ms delays;
-- whether a real ⌘⇧B press behaves as `herdr-app do mod.open` did, and whether the key shows a hidden panel after a restart;
+- whether the key shows a hidden panel after a restart;
 - what a playing Pose costs in the active window (T10). The README's v0.1.0 numbers measured the bob, which is gone.
