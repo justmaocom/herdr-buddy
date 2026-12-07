@@ -43,6 +43,7 @@ export const RATES_PER_MINUTE = deepFreeze({
   awake: { fullness: -1 / 30, happiness: -1 / 45, energy: -1 / 60, cleanliness: -1 / 24 },
   asleep: { fullness: -1 / 30, happiness: -1 / 45, energy: 1 / 2, cleanliness: 0 },
 });
+export const DIRTY_HAPPINESS_PER_MINUTE = -1 / 45;
 
 // Keys match `buddy.lastActionAt`.
 export const ACTIONS = deepFreeze({

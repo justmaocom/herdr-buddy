@@ -116,24 +116,25 @@ Rules for care actions:
 |---|---|
 | Fullness | −1/30 |
 | Happiness | −1/45 |
+| Happiness, while cleanliness ≤ 20 | a further −1/45 |
 | Energy, awake | −1/60 |
 | Energy, asleep | +1/2 |
 | Cleanliness, awake | −1/24 |
 | Cleanliness, asleep | 0 |
 
-Fullness and happiness keep dropping while asleep. Cleanliness holds, because a sleeping cat does not use the litter box. Sleep lasts until Wake, even at full energy.
+Fullness and happiness keep dropping while asleep. Cleanliness holds, because a sleeping cat does not use the litter box. Sleep lasts until Wake, even at full energy. A dirty litter box drags happiness: while cleanliness is 20 or below, awake or asleep, happiness drops twice as fast. Time is split where cleanliness reaches 20, so the drag covers only the dirty part of the elapsed minutes, however they are cut up.
 
 - **Display:** shown Needs = `advanceTime(stored, now)`, and elapsed = clamp(now − `lastUpdatedAt`, 0, 8 h).
 - **Minute timer:** once a minute, only while `window()?.visible`, read the latest state and advance it.
   - If a rounded Need changed, write. When the elapsed time was capped, set `lastUpdatedAt = now` so the excess is discarded. Otherwise move `lastUpdatedAt` forward by the whole minutes applied, which keeps the partial minute.
   - If `now < lastUpdatedAt` (the clock went back), write with `lastUpdatedAt = now`.
   - Otherwise do nothing.
-- **Write rate:** while visible and awake, each Need's shown value changes once every 24 (cleanliness), 30 (fullness), 45 (happiness) or 60 (energy) min. This therefore writes about every 9 min on average, 1 to 24 min apart: 164 writes in a simulated day of ticks from a fresh Buddy. While asleep it writes every 2 min until energy is full.
+- **Write rate:** while visible and awake, each Need's shown value changes once every 24 (cleanliness), 30 (fullness), 45 (happiness, 22.5 while the litter box is dirty) or 60 (energy) min. This therefore writes about every 9 min on average, 1 to 24 min apart: 164 writes in a simulated day of ticks from a fresh Buddy. While asleep it writes every 2 min until energy is full.
 - **Why the cap only hits Away time:** while visible, `lastUpdatedAt` never falls more than an hour behind, unless every Need is pinned at a bound and time changes nothing anyway. A stale `lastUpdatedAt` therefore only builds up during Away time, which is how only 8 h of it counts.
 - **Freeze time:** nothing changes with time. Toggling it advances with the old setting, then sets `lastUpdatedAt = now`, so frozen time is never backfilled.
 - **Clock rollback:** elapsed below 0 counts as 0. A `lastActionAt` in the future counts as no cooldown.
 
-The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness, −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days without a Clean, Hungry after about 1.9 days unfed, Sad after about 2.8 days and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds and about one Clean a day; tune after living with it.
+The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness (−43 on a day the litter box stays dirty), −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days without a Clean, Hungry after about 1.9 days unfed, Sad after about 2.8 days with the box kept clean or about 2.2 days without a Clean, and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds and about one Clean a day; tune after living with it.
 
 **Mood**, highest first; derived on read, never stored:
 
@@ -143,8 +144,8 @@ The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is
 | Reacting | a Reaction is showing | happy | pet (heart), feed (fish), play (ball of yarn) or clean (sparkle) |
 | Hungry | fullness ≤ 20 | sad | fullness (fish bone) |
 | Tired | energy ≤ 20 | sad | energy (low battery) |
-| Sad | happiness ≤ 20 | sad | happiness (broken heart) |
 | Dirty | cleanliness ≤ 20 | sad | cleanliness (stink lines over a litter box) |
+| Sad | happiness ≤ 20 | sad | happiness (broken heart) |
 | Curious | agent sync on, status blocked | idle | blocked (?) |
 | Celebrating | agent sync on, status done | happy | done (✓) |
 | Busy | agent sync on, status working | idle | working (gear) |
@@ -293,7 +294,7 @@ herdr-buddy/
 | T01 Install | `herdr-app check` passes; the panel docks into `buddy-dev` as a 160 px strip along the bottom, without touching terminals or shipped files. |
 | T02 Interaction | Each care action obeys its conditions and cooldown, and Clean is accepted while the Buddy sleeps; a rejection shows a reason; clicking the Buddy equals Pet; Poses, Badges and bars update. |
 | T03 Bounds | Needs stay within 0–100; Level is correct at XP thresholds; rejected actions and Pet at happiness 100 grant no XP; "Level N!" appears on crossing. |
-| T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping (energy recovers, cleanliness holds), Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
+| T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping (energy recovers, cleanliness holds), a dirty litter box dragging happiness for just the dirty part of the time however it is cut up, Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
 | T05 Persistence | Name, Needs, XP, sleep, settings and cooldowns survive restart, hot reload and a layout switch. |
 | T06 Multiple copies | Two copies ticking together advance time once and write at most once; sequential actions in different copies use the latest state. |
 | T07 Agent | All statuses plus `null` map to the right Mood and line; agent sync off ignores agents; no command is ever sent to an agent or a terminal. |

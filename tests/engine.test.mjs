@@ -120,6 +120,45 @@ test("advancing twice to the same now equals advancing once", () => {
   }
 });
 
+// Awake from cleanliness 25, the litter box turns dirty after (25 − 20) × 24 = 120 min.
+test("a dirty litter box drags happiness by 1/45 a minute more, the same however time is cut up", () => {
+  const whole = (buddy, minutes) => advanceTime(stateWith(buddy), NOW + minutes * MIN);
+  const split = (buddy, a, b) => advanceTime(deepFreeze(advanceTime(stateWith(buddy), NOW + a * MIN)), NOW + (a + b) * MIN);
+  for (const [why, buddy, a, b, happiness] of [
+    ["crossing in the first part", { cleanliness: 25 }, 200, 100, 80 - 300 / 45 - 180 / 45],
+    ["crossing in the second part", { cleanliness: 25 }, 60, 240, 80 - 300 / 45 - 180 / 45],
+    ["crossing where the parts meet", { cleanliness: 25 }, 120, 180, 80 - 300 / 45 - 180 / 45],
+    ["already dirty", { cleanliness: 10 }, 100, 200, 80 - 600 / 45],
+    ["dirty down to 0", { cleanliness: 5 }, 100, 200, 80 - 600 / 45],
+    ["clean all along", { cleanliness: 80 }, 100, 200, 80 - 300 / 45],
+    ["asleep and dirty", { sleeping: true, cleanliness: 20 }, 100, 200, 80 - 600 / 45],
+    ["asleep and just clean", { sleeping: true, cleanliness: 20.4 }, 100, 200, 80 - 300 / 45],
+  ]) {
+    const once = whole(buddy, a + b), twice = split(buddy, a, b);
+    assertClose(once.buddy.happiness, happiness, why);
+    for (const n of ["fullness", "happiness", "energy", "cleanliness"]) assertClose(twice.buddy[n], once.buddy[n], `${why}: ${n}`);
+    assert.equal(twice.buddy.lastUpdatedAt, once.buddy.lastUpdatedAt, why);
+  }
+  assert.equal(whole({ cleanliness: 5 }, 300).buddy.cleanliness, 0);
+});
+
+test("20 h away drags happiness for the dirty part of the 8 h that count, as 8 h cut in two would", () => {
+  const away = tick(stateWith({ cleanliness: 25 }), NOW + 20 * HOUR);
+  assertClose(away.buddy.happiness, 80 - 480 / 45 - 360 / 45, "capped");
+  for (const a of [60, 120, 200]) {
+    const first = deepFreeze(advanceTime(stateWith({ cleanliness: 25 }), NOW + a * MIN));
+    assertClose(advanceTime(first, NOW + 8 * HOUR).buddy.happiness, away.buddy.happiness, `cut at ${a} min`);
+  }
+});
+
+test("a frozen dirty Buddy keeps its happiness, and a Clean stops the drag", () => {
+  const frozen = stateWith({ cleanliness: 10 }, { freezeTime: true });
+  assert.deepEqual(advanceTime(frozen, NOW + 3 * HOUR), frozen);
+  const cleaned = deepFreeze(applyAction(stateWith({ cleanliness: 10 }), "clean", NOW + HOUR).state);
+  assertClose(cleaned.buddy.happiness, 80 - 120 / 45, "dirty for the first hour");
+  assertClose(advanceTime(cleaned, NOW + 2 * HOUR).buddy.happiness, 80 - 120 / 45 - 60 / 45, "clean for the second");
+});
+
 test("needsChanged compares rounded Needs only", () => {
   assert.equal(needsChanged(stateWith({ energy: 79.6 }), stateWith({ energy: 80.4 })), false);
   assert.equal(needsChanged(stateWith({ energy: 79.4 }), stateWith({ energy: 79.6 })), true);
@@ -258,8 +297,8 @@ const MOODS = [
   ["reacting", "happy", "pet", { reaction: "pet" }],
   ["hungry", "sad", "fullness", { buddy: { fullness: 20 } }],
   ["tired", "sad", "energy", { buddy: { energy: 20 } }],
-  ["sad", "sad", "happiness", { buddy: { happiness: 20 } }],
   ["dirty", "sad", "cleanliness", { buddy: { cleanliness: 20 } }],
+  ["sad", "sad", "happiness", { buddy: { happiness: 20 } }],
   ["curious", "idle", "blocked", { agentStatus: "blocked" }],
   ["celebrating", "happy", "done", { agentStatus: "done" }],
   ["busy", "idle", "working", { agentStatus: "working" }],
