@@ -921,7 +921,7 @@ test("leaving settings while Reset is armed disarms it", () => {
   assert.equal(host.writes.length, 0);
 });
 
-// The given values in turn, then the last one forever.
+// The given values in turn, then the last one forever. Each new run first draws whether it is a trip to a Visit: 0.25 and up say no.
 const script = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
 const WALK = (way) => POSE(`walk-${way}`);
 // The same easing as RUN: the host makes the Buddy jump when a glide that cuts a run short changes it.
@@ -936,7 +936,7 @@ const spot = (tree) => {
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
 
 test("in the strip, a Content Buddy runs along the yard facing its way, then grooms or sits where it arrives", (t) => {
-  t.mock.method(Math, "random", script(0.5, 0.2, 0, 0.5, 0.9));
+  t.mock.method(Math, "random", script(0.5, 0.5, 0.2, 0.5, 0, 0.5, 0.9));
   const p = open(undefined, YARD);
   host.writes = [];
   const look = () => {
@@ -969,7 +969,7 @@ test("in the strip, a Content Buddy runs along the yard facing its way, then gro
 });
 
 test("a Busy Buddy roams like a Content one, under its Badge, and a run carries on when the agents go idle", (t) => {
-  t.mock.method(Math, "random", script(0.5, 0.2));
+  t.mock.method(Math, "random", script(0.5, 0.5));
   host.spaces = [space("working")];
   const p = open(undefined, YARD);
   t.mock.timers.setTime(T0 + 1000);
@@ -985,7 +985,7 @@ test("a Busy Buddy roams like a Content one, under its Badge, and a run carries 
 });
 
 test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts there, and roams on from there after", (t) => {
-  t.mock.method(Math, "random", script(0.999999, 0));
+  t.mock.method(Math, "random", script(0.999999, 0.999999, 0.5, 0));
   const p = open(undefined, YARD);
   t.mock.timers.setTime(T0 + 1000);
   p.tick(1000);
@@ -1022,7 +1022,7 @@ test("whatever stops a run, the Buddy stops at the nearest spot in its Mood's Po
     ["settings open", (p) => p.click("settings"), null, (p) => p.click("settings")],
   ]) {
     reset();
-    randoms = [0.999999, 0];
+    randoms = [0.999999, 0.999999, 0.5, 0];
     t.mock.timers.setTime(T0);
     const p = open(undefined, YARD);
     t.mock.timers.setTime(T0 + 1000);
