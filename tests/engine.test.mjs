@@ -18,20 +18,20 @@ const stateWith = (buddy = {}, settings = {}) => {
   return deepFreeze({ buddy: { ...fresh.buddy, ...buddy }, settings: { ...fresh.settings, ...settings } });
 };
 
-const needsOf = ({ buddy }) => ({ fullness: buddy.fullness, happiness: buddy.happiness, energy: buddy.energy });
+const needsOf = ({ buddy }) => ({ fullness: buddy.fullness, happiness: buddy.happiness, energy: buddy.energy, cleanliness: buddy.cleanliness });
 
 const assertClose = (actual, expected, msg) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${msg}: ${actual} != ${expected}`);
 
 test("1 h awake drops each Need at its rate and keeps the partial minute", () => {
   const out = advanceTime(stateWith(), NOW + HOUR + 59 * SEC);
-  assert.deepEqual(needsOf(out), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.deepEqual(needsOf(out), { fullness: 78, happiness: 80 - 60 / 45, energy: 79, cleanliness: 77.5 });
   assert.equal(out.buddy.lastUpdatedAt, NOW + HOUR);
 });
 
-test("1 h asleep recovers energy while fullness and happiness still drop", () => {
+test("1 h asleep recovers energy and holds cleanliness while fullness and happiness still drop", () => {
   const out = advanceTime(stateWith({ sleeping: true, energy: 20 }), NOW + HOUR);
-  assert.deepEqual(needsOf(out), { fullness: 78, happiness: 80 - 60 / 45, energy: 50 });
+  assert.deepEqual(needsOf(out), { fullness: 78, happiness: 80 - 60 / 45, energy: 50, cleanliness: 80 });
 });
 
 test("Needs clamp at 100 asleep and at 0 awake", () => {
@@ -42,7 +42,7 @@ test("Needs clamp at 100 asleep and at 0 awake", () => {
 test("20 h away counts exactly 8 h once, even across two ticks", () => {
   const away = NOW + 20 * HOUR;
   const first = tick(stateWith(), away);
-  assert.deepEqual(needsOf(first), { fullness: 64, happiness: 80 - 480 / 45, energy: 72 });
+  assert.deepEqual(needsOf(first), { fullness: 64, happiness: 80 - 480 / 45, energy: 72, cleanliness: 60 });
   assert.equal(first.buddy.lastUpdatedAt, away);
   assert.equal(tick(deepFreeze(first), away), null);
 });
@@ -58,13 +58,13 @@ test("a tick with no rounded change writes nothing, and the partial minute carri
 
 test("repeated minute ticks with no rounded change never write", () => {
   const stored = stateWith();
-  for (let m = 1; m <= 15; m++) assert.equal(tick(stored, NOW + m * MIN), null, `minute ${m}`);
-  assert.equal(Math.round(tick(stored, NOW + 16 * MIN).buddy.fullness), 79);
+  for (let m = 1; m <= 12; m++) assert.equal(tick(stored, NOW + m * MIN), null, `minute ${m}`);
+  assert.equal(Math.round(tick(stored, NOW + 13 * MIN).buddy.cleanliness), 79);
 });
 
 test("turning freeze on applies the unfrozen time first", () => {
   const on = setFreezeTime(stateWith(), true, NOW + HOUR);
-  assert.deepEqual(needsOf(on), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.deepEqual(needsOf(on), { fullness: 78, happiness: 80 - 60 / 45, energy: 79, cleanliness: 77.5 });
   assert.equal(on.settings.freezeTime, true);
   assert.equal(on.buddy.lastUpdatedAt, NOW + HOUR);
 });
@@ -83,7 +83,7 @@ test("turning freeze off applies none of the frozen time, then time counts again
   assert.equal(off.buddy.lastUpdatedAt, NOW + 3 * HOUR);
 
   const after = advanceTime(off, NOW + 4 * HOUR);
-  assert.deepEqual(needsOf(after), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.deepEqual(needsOf(after), { fullness: 78, happiness: 80 - 60 / 45, energy: 79, cleanliness: 77.5 });
 });
 
 test("freeze on then off counts only the unfrozen hours", () => {
@@ -93,23 +93,24 @@ test("freeze on then off counts only the unfrozen hours", () => {
   assertClose(after.buddy.fullness, 80 - 120 / 30, "fullness");
   assertClose(after.buddy.happiness, 80 - 120 / 45, "happiness");
   assertClose(after.buddy.energy, 80 - 120 / 60, "energy");
+  assertClose(after.buddy.cleanliness, 80 - 120 / 24, "cleanliness");
 });
 
 test("a clock rollback keeps the Needs, writes, and re-anchors to now", () => {
   const back = NOW - 10 * MIN;
   const rolled = tick(stateWith(), back);
-  assert.deepEqual(needsOf(rolled), { fullness: 80, happiness: 80, energy: 80 });
+  assert.deepEqual(needsOf(rolled), { fullness: 80, happiness: 80, energy: 80, cleanliness: 80 });
   assert.equal(rolled.buddy.lastUpdatedAt, back);
 
   const later = tick(deepFreeze(rolled), back + HOUR);
-  assert.deepEqual(needsOf(later), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.deepEqual(needsOf(later), { fullness: 78, happiness: 80 - 60 / 45, energy: 79, cleanliness: 77.5 });
   assert.equal(later.buddy.lastUpdatedAt, back + HOUR);
 });
 
 test("a clock rollback re-anchors even while frozen", () => {
   const rolled = tick(stateWith({}, { freezeTime: true }), NOW - MIN);
   assert.equal(rolled.buddy.lastUpdatedAt, NOW - MIN);
-  assert.deepEqual(needsOf(rolled), { fullness: 80, happiness: 80, energy: 80 });
+  assert.deepEqual(needsOf(rolled), { fullness: 80, happiness: 80, energy: 80, cleanliness: 80 });
 });
 
 test("advancing twice to the same now equals advancing once", () => {
@@ -122,6 +123,7 @@ test("advancing twice to the same now equals advancing once", () => {
 test("needsChanged compares rounded Needs only", () => {
   assert.equal(needsChanged(stateWith({ energy: 79.6 }), stateWith({ energy: 80.4 })), false);
   assert.equal(needsChanged(stateWith({ energy: 79.4 }), stateWith({ energy: 79.6 })), true);
+  assert.equal(needsChanged(stateWith({ cleanliness: 79.4 }), stateWith({ cleanliness: 79.6 })), true);
 });
 
 const REJECTED = [
@@ -130,6 +132,8 @@ const REJECTED = [
   ["Play while asleep", { sleeping: true }, "play", NOW, { code: "asleep" }],
   ["Feed above 95, unrounded", { fullness: 95.4 }, "feed", NOW, { code: "full" }],
   ["Play below 10, unrounded", { energy: 9.6 }, "play", NOW, { code: "tooTired" }],
+  ["Clean above 95, unrounded", { cleanliness: 95.4 }, "clean", NOW, { code: "clean" }],
+  ["Clean asleep and above 95", { sleeping: true, cleanliness: 100 }, "clean", NOW, { code: "clean" }],
   ["Play at 10.2 after 1 h awake (9.2)", { energy: 10.2 }, "play", NOW + HOUR, { code: "tooTired" }],
   ["Pet 4999 ms into its cooldown", { lastActionAt: { pet: NOW } }, "pet", NOW + 4999, { code: "cooldown", secondsLeft: 1 }],
   ["Feed with 12 s left", { lastActionAt: { feed: NOW } }, "feed", NOW + 18 * SEC, { code: "cooldown", secondsLeft: 12 }],
@@ -159,6 +163,9 @@ const ACCEPTED = [
   ["Pet at 100 earns no XP", { happiness: 100 }, "pet", { lastActionAt: { pet: NOW } }, "pet"],
   ["Feed at 95 clamps to 100", { fullness: 95 }, "feed", { fullness: 100, xp: 3, lastActionAt: { feed: NOW } }, "feed"],
   ["Play at energy 10 and happiness 95", { energy: 10, happiness: 95 }, "play", { happiness: 100, energy: 0, xp: 5, lastActionAt: { play: NOW } }, "play"],
+  ["Clean at 95 fills to 100", { cleanliness: 95 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
+  ["Clean at 0 fills to 100", { cleanliness: 0 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
+  ["Clean while asleep", { sleeping: true, cleanliness: 10 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
   ["Sleep", {}, "sleep", { sleeping: true }, null],
   ["Wake", { sleeping: true }, "wake", { sleeping: false }, null],
 ];
@@ -191,7 +198,7 @@ test("the Pet XP gate reads the advanced happiness", () => {
 
 test("Sleep and Wake advance time with the old sleep state", () => {
   const slept = applyAction(stateWith(), "sleep", NOW + HOUR).state;
-  assert.deepEqual(needsOf(slept), { fullness: 78, happiness: 80 - 60 / 45, energy: 79 });
+  assert.deepEqual(needsOf(slept), { fullness: 78, happiness: 80 - 60 / 45, energy: 79, cleanliness: 77.5 });
   assert.equal(slept.buddy.sleeping, true);
 
   const woke = applyAction(stateWith({ sleeping: true, energy: 20 }), "wake", NOW + HOUR).state;
@@ -200,7 +207,7 @@ test("Sleep and Wake advance time with the old sleep state", () => {
 });
 
 test("every accepted care action anchors time to now, dropping the partial minute", () => {
-  for (const [action, buddy] of [["pet", {}], ["feed", {}], ["play", {}], ["sleep", {}], ["wake", { sleeping: true }]]) {
+  for (const [action, buddy] of [["pet", {}], ["feed", {}], ["play", {}], ["clean", {}], ["sleep", {}], ["wake", { sleeping: true }]]) {
     assert.equal(applyAction(stateWith(buddy), action, NOW + 90 * SEC).state.buddy.lastUpdatedAt, NOW + 90 * SEC, action);
   }
 });
@@ -213,6 +220,12 @@ test("each cooldown ends at exactly its length", () => {
   }
 });
 
+test("Clean has no cooldown: it is accepted the same ms it was last done", () => {
+  const out = applyAction(stateWith({ cleanliness: 50, lastActionAt: { clean: NOW } }), "clean", NOW);
+  assert.equal(out.accepted, true);
+  assert.equal(out.state.buddy.cleanliness, 100);
+});
+
 test("a lastActionAt in the future counts as no cooldown and is overwritten", () => {
   const out = applyAction(stateWith({ lastActionAt: { pet: NOW + HOUR } }), "pet", NOW);
   assert.equal(out.accepted, true);
@@ -222,7 +235,7 @@ test("a lastActionAt in the future counts as no cooldown and is overwritten", ()
 test("with time frozen, an action changes the Needs only by its effect and anchors to now", () => {
   const out = applyAction(stateWith({}, { freezeTime: true }), "pet", NOW + 3 * HOUR);
   assert.equal(out.accepted, true);
-  assert.deepEqual(needsOf(out.state), { fullness: 80, happiness: 85, energy: 80 });
+  assert.deepEqual(needsOf(out.state), { fullness: 80, happiness: 85, energy: 80, cleanliness: 80 });
   assert.equal(out.state.buddy.lastUpdatedAt, NOW + 3 * HOUR);
 });
 
@@ -246,6 +259,7 @@ const MOODS = [
   ["hungry", "sad", "fullness", { buddy: { fullness: 20 } }],
   ["tired", "sad", "energy", { buddy: { energy: 20 } }],
   ["sad", "sad", "happiness", { buddy: { happiness: 20 } }],
+  ["dirty", "sad", "cleanliness", { buddy: { cleanliness: 20 } }],
   ["curious", "idle", "blocked", { agentStatus: "blocked" }],
   ["celebrating", "happy", "done", { agentStatus: "done" }],
   ["busy", "idle", "working", { agentStatus: "working" }],
@@ -272,7 +286,7 @@ test("when two rows apply, the higher one wins", () => {
 });
 
 test("a Need is low at exactly 20 and not at 20.4, unrounded", () => {
-  for (const [need, mood] of [["fullness", "hungry"], ["energy", "tired"], ["happiness", "sad"]]) {
+  for (const [need, mood] of [["fullness", "hungry"], ["energy", "tired"], ["happiness", "sad"], ["cleanliness", "dirty"]]) {
     assert.equal(moodOf({ buddy: { [need]: 20 } }).mood, mood, `${need} 20`);
     assert.equal(moodOf({ buddy: { [need]: 20.4 } }).mood, "content", `${need} 20.4`);
   }
@@ -288,7 +302,7 @@ test("agent statuses drive Moods only while agent sync is on", () => {
 });
 
 test("a Reaction shows as its Badge on the happy Pose", () => {
-  for (const reaction of ["pet", "feed", "play"]) {
+  for (const reaction of ["pet", "feed", "play", "clean"]) {
     assert.deepEqual(moodOf({ reaction }), { mood: "reacting", pose: "happy", badge: reaction }, reaction);
   }
 });

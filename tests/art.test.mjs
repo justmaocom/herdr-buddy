@@ -18,7 +18,7 @@ const stateWith = (buddy) => ({ buddy: { ...fresh.buddy, ...buddy }, settings: {
 const MOODS = [
   deriveMood(stateWith({ sleeping: true }), null, "none"),
   ...Object.keys(ACTIONS).map((reaction) => deriveMood(stateWith({}), reaction, "none")),
-  ...["fullness", "energy", "happiness"].map((need) => deriveMood(stateWith({ [need]: LOW_NEED }), null, "none")),
+  ...["fullness", "energy", "happiness", "cleanliness"].map((need) => deriveMood(stateWith({ [need]: LOW_NEED }), null, "none")),
   ...["blocked", "done", "working", "none"].map((status) => deriveMood(stateWith({}), null, status)),
 ];
 

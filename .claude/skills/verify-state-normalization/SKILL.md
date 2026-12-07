@@ -30,7 +30,7 @@ Not covered:
 - A value another mod sets in-session with `setShared` that JSON cannot hold (a function, `NaN` inside an object). Such values become JSON only when saved.
 - `main.js` glue: init writing only when the normalized state differs, never writing during `checking()`, and reading right before each write.
 - Rename as typed in the settings view, beyond what reaches `validateName` through `normalizeState`.
-- `levelOf`, and the time engine and care actions, which do not exist yet at the sync commit.
+- `levelOf`, the time engine and the care actions. `tests/engine.test.mjs` and `tests/model.test.mjs` cover them.
 - Inputs outside the pools. Other seeds reach other combinations, not other atoms.
 
 ## Coverage record
@@ -41,12 +41,12 @@ Not covered:
 | A, B, C | `mods/herdr-buddy/lib/constants.js`: `DEFAULT_NAME`, `NAME_MAX_CODE_POINTS`, `DEFAULT_NEED`, `NEED_MIN`, `NEED_MAX`, `ACTIONS` keys |
 | oracle | `docs/herdr-buddy-SPEC.md` §5 Defaults, §7 (schema, Name, Normalizing) |
 
-**Sync commit:** `8ca262f07d1c3bd8c26f2179e7ab2842732c9196`, confirmed 2026-11-29. The check describes the covered code as of that commit.
+**Sync commit:** `10ee6b982971c0fdb5cceddf2ed7706889eb67bb`, confirmed 2026-12-07, when Cleanliness and the `clean` cooldown key joined the schema. The check describes the covered code as of that commit.
 
 Does your change touch it? Run:
 
 ```sh
-git diff --stat 8ca262f07d1c3bd8c26f2179e7ab2842732c9196 -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
+git diff --stat 10ee6b982971c0fdb5cceddf2ed7706889eb67bb -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
 ```
 
 Any output means rerun the check and reread the oracle against the diff. Move the sync commit forward only after you have confirmed that `check.mjs` still states spec §7 and the code at the new commit, and that it still fails on the three scratch breaks below.
@@ -104,5 +104,10 @@ If a `perl` edit stops matching after a refactor, `cmp` the copy with the origin
 - the whole Buddy reset when only the name is bad (C; A and B alone passed this);
 - an out-of-range Need falling back to 80 instead of clamping (C; A and B alone passed this);
 - a bad XP also dropping the cooldowns (C).
+
+On 2026-12-07 the three breaks above still failed on the default seed, and so did two more:
+
+- a stored cleanliness replaced by its default (B: `state.buddy.cleanliness: stored 0, loaded 80`);
+- `clean` dropped from the kept cooldowns (B: `state.buddy.lastActionAt.clean: stored 0.5, loaded undefined`).
 
 To bring this check back in line after changes that skipped it, use `/pstack:maintain-formal-verification-skill`.

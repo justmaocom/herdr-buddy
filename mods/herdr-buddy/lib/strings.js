@@ -4,9 +4,9 @@ export const TITLE = "Herdr Buddy";
 export const SETTINGS_GLYPH = "⚙";
 export const SETTINGS_TITLE = "Settings";
 
-export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy" };
+export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" };
 
-export const ACTION_LABELS = { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" };
+export const ACTION_LABELS = { pet: "Pet", feed: "Feed", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" };
 
 export const MOOD_LABELS = {
   asleep: "Asleep",
@@ -14,6 +14,7 @@ export const MOOD_LABELS = {
   hungry: "Hungry",
   tired: "Tired",
   sad: "Sad",
+  dirty: "Dirty",
   curious: "Curious",
   celebrating: "Celebrating",
   busy: "Busy",
@@ -33,18 +34,19 @@ export const REACTIONS = {
   pet: (name) => `${name} purrs ♥`,
   feed: (name) => `${name} is eating`,
   play: (name) => `${name} is playing`,
+  clean: (name) => `${name}'s litter box is clean`,
 };
 
 export const REJECTIONS = {
   asleep: (name) => `${name} is asleep`,
   full: (name) => `${name} is full`,
   tooTired: (name) => `${name} is too tired`,
+  clean: (name) => `${name}'s litter box is already clean`,
   cooldown: (_name, { secondsLeft }) => `Ready in ${secondsLeft}s`,
   alreadyAwake: (name) => `${name} is already awake`,
   alreadyAsleep: (name) => `${name} is already asleep`,
 };
 
-export const levelText = (level) => `Level ${level}`;
 export const levelUpText = (level) => `Level ${level}!`;
 export const xpText = (level, xp) => `Lv ${level} · ${xp} XP`;
 

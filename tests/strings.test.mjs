@@ -9,6 +9,7 @@ const MOODS = {
   hungry: "Hungry",
   tired: "Tired",
   sad: "Sad",
+  dirty: "Dirty",
   curious: "Curious",
   celebrating: "Celebrating",
   busy: "Busy",
@@ -18,6 +19,7 @@ const REJECTIONS = {
   asleep: "Mochi is asleep",
   full: "Mochi is full",
   tooTired: "Mochi is too tired",
+  clean: "Mochi's litter box is already clean",
   cooldown: "Ready in 12s",
   alreadyAwake: "Mochi is already awake",
   alreadyAsleep: "Mochi is already asleep",
@@ -39,6 +41,7 @@ test("every Reaction has its text, naming the Buddy", () => {
   assert.equal(strings.REACTIONS.pet("Kuro"), "Kuro purrs ♥");
   assert.equal(strings.REACTIONS.feed("Kuro"), "Kuro is eating");
   assert.equal(strings.REACTIONS.play("Kuro"), "Kuro is playing");
+  assert.equal(strings.REACTIONS.clean("Kuro"), "Kuro's litter box is clean");
 });
 
 test("every Agent status has its line, keyed by the status Herdr reports", () => {
@@ -52,12 +55,11 @@ test("every Agent status has its line, keyed by the status Herdr reports", () =>
 });
 
 test("every Need and care action has a label", () => {
-  assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", happiness: "Happiness", energy: "Energy" });
-  assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" });
+  assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" });
+  assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" });
 });
 
-test("Level, level-up and XP lines read as the spec writes them", () => {
-  assert.equal(strings.levelText(3), "Level 3");
+test("level-up and XP lines read as the spec writes them", () => {
   assert.equal(strings.levelUpText(3), "Level 3!");
   assert.equal(strings.xpText(3, 240), "Lv 3 · 240 XP");
 });

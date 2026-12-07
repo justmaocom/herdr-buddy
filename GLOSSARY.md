@@ -9,7 +9,7 @@ The one cat that lives in the panel (named Mochi until renamed). There is exactl
 _Avoid_: pet (as a noun), cat, companion, agent
 
 **Needs**:
-Fullness, Happiness and Energy: the three 0–100 values that drift with time and that care restores.
+Fullness, Happiness, Energy and Cleanliness: the four 0–100 values that drift with time and that care restores. Cleanliness is how clean the Buddy's litter box is.
 _Avoid_: stats, attributes
 
 **XP**:
@@ -23,12 +23,16 @@ _Avoid_: rank, stage
 ## Care
 
 **Care action**:
-One of Pet, Feed, Play, Sleep or Wake, done by a person to the Buddy.
+One of Pet, Feed, Play, Clean, Sleep or Wake, done by a person for the Buddy.
 _Avoid_: command, interaction
 
 **Pet**:
 The care action of stroking the Buddy; clicking the Buddy does the same.
 _Avoid_: pat, cuddle
+
+**Clean**:
+The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it.
+_Avoid_: scoop, wash, bathe
 
 **Sleep**:
 The care action that puts the Buddy to bed; it stays asleep until Wake.
@@ -54,7 +58,7 @@ _Avoid_: pause decay
 ## Showing
 
 **Mood**:
-How the Buddy feels right now, read from sleep, its Needs and the Agent status; never stored. The Moods are Asleep, Reacting, Hungry, Tired, Sad, Curious, Celebrating, Busy and Content.
+How the Buddy feels right now, read from sleep, its Needs and the Agent status; never stored. The Moods are Asleep, Reacting, Hungry, Tired, Sad, Dirty, Curious, Celebrating, Busy and Content.
 _Avoid_: visual state, emotion
 
 **Content**:
