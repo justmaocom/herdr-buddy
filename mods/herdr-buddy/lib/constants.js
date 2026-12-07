@@ -21,7 +21,7 @@ export const GROOM_CHANCE = 1 / 3;
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
 export const NEED_MAX = 100;
-// A Need at or below this drives the Hungry, Tired or Sad Mood.
+// A Need at or below this drives the Hungry, Tired, Sad or Dirty Mood.
 export const LOW_NEED = 20;
 
 export const XP_PER_LEVEL = 100;
@@ -30,8 +30,9 @@ export const MINUTE_MS = 60_000;
 export const AWAY_CAP_MS = 8 * 60 * MINUTE_MS;
 
 export const RATES_PER_MINUTE = deepFreeze({
-  awake: { fullness: -1 / 30, happiness: -1 / 45, energy: -1 / 60 },
-  asleep: { fullness: -1 / 30, happiness: -1 / 45, energy: 1 / 2 },
+  awake: { fullness: -1 / 30, happiness: -1 / 45, energy: -1 / 60, cleanliness: -1 / 24 },
+  // A sleeping cat does not use the litter box.
+  asleep: { fullness: -1 / 30, happiness: -1 / 45, energy: 1 / 2, cleanliness: 0 },
 });
 
 // Keys match `buddy.lastActionAt`.

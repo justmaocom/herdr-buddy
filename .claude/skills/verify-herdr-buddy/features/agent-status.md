@@ -25,7 +25,7 @@ While Agent sync is on, the line under the care buttons names the Agent status o
 Preconditions:
 
 - The baseline in [`README.md`](./README.md) holds, and Doctor's `panel.px` is recorded.
-- `key` from [Persistence](./persistence.md) shows `agentSync: true`, `sleeping: false`, and every Need above 20. Otherwise Asleep, Hungry, Tired or Sad hides the agent Moods, and only the line can be checked.
+- `key` from [Persistence](./persistence.md) shows `agentSync: true`, `sleeping: false`, and every Need above 20. Otherwise Asleep, Hungry, Tired, Sad or Dirty hides the agent Moods, and only the line can be checked.
 - Tell the person that the shown space changes for about 30 seconds. Ask them not to switch spaces and not to click a Herdr notification until the script ends.
 
 Steps:

@@ -16,6 +16,7 @@ const FRESH = {
     fullness: 80,
     happiness: 80,
     energy: 80,
+    cleanliness: 80,
     xp: 0,
     sleeping: false,
     lastUpdatedAt: NOW,
@@ -58,6 +59,7 @@ const STORED = {
     fullness: 12.345,
     happiness: 99.9,
     energy: 0.5,
+    cleanliness: 33.3,
     xp: 250,
     sleeping: true,
     lastUpdatedAt: NOW - 123_456,
@@ -73,6 +75,7 @@ test("a valid non-default state comes back unchanged", () => {
 test("one bad field falls back alone and its siblings are kept", () => {
   const cases = [
     ["buddy", "fullness", "5", 80],
+    ["buddy", "cleanliness", -1, 0],
     ["buddy", "xp", null, 0],
     ["buddy", "sleeping", 1, false],
     ["buddy", "name", "", "Mochi"],
@@ -114,18 +117,25 @@ test("normalizing does not mutate its input and shares no nested object", () => 
 
 test("a missing, mistyped or non-finite Need gets 80", () => {
   for (const bad of [undefined, null, "5", true, NaN, Infinity, -Infinity, {}, []]) {
-    const out = normalizeState(withBuddy({ fullness: bad, happiness: bad, energy: bad }), NOW);
+    const out = normalizeState(withBuddy({ fullness: bad, happiness: bad, energy: bad, cleanliness: bad }), NOW);
     assert.equal(out.buddy.fullness, 80, `Need = ${String(bad)}`);
     assert.equal(out.buddy.happiness, 80);
     assert.equal(out.buddy.energy, 80);
+    assert.equal(out.buddy.cleanliness, 80);
   }
 });
 
+test("a Buddy stored before Cleanliness existed loads with Cleanliness 80 and keeps the rest", () => {
+  const { cleanliness, ...before } = STORED.buddy;
+  assert.deepEqual(normalizeState({ ...STORED, buddy: before }, NOW), { ...STORED, buddy: { ...STORED.buddy, cleanliness: 80 } });
+});
+
 test("Needs are clamped to 0–100 and keep fractions", () => {
-  const out = normalizeState(withBuddy({ fullness: 140, happiness: -3, energy: 42.5 }), NOW);
+  const out = normalizeState(withBuddy({ fullness: 140, happiness: -3, energy: 42.5, cleanliness: 100.5 }), NOW);
   assert.equal(out.buddy.fullness, 100);
   assert.equal(out.buddy.happiness, 0);
   assert.equal(out.buddy.energy, 42.5);
+  assert.equal(out.buddy.cleanliness, 100);
 });
 
 test("xp is floored and kept at or above 0", () => {

@@ -1,6 +1,6 @@
 # Herdr Buddy
 
-A pixel-art cat named Mochi lives in a strip docked along the bottom of the window. You pet it, feed it, play with it and put it to bed. When nothing else is going on, it runs back and forth along the strip and sometimes stops to groom. Its three Needs drift down with time, care earns XP and Levels, and while Agent sync is on it reacts to what the coding agents in the shown space are doing. It only watches them and never sends anything to a terminal.
+A pixel-art cat named Mochi lives in a strip docked along the bottom of the window. You pet it, feed it, play with it and put it to bed. When nothing else is going on, it runs back and forth along the strip and sometimes stops to groom. Its four Needs drift down with time, care earns XP and Levels, and while Agent sync is on it reacts to what the coding agents in the shown space are doing. It only watches them and never sends anything to a terminal.
 
 ![Herdr Buddy](preview.png)
 
@@ -14,7 +14,7 @@ A wide panel is one row with no title. Its blocks sit 24 px apart, aligned to th
 
 1. The yard, as tall as the Pose. It takes all the width the other blocks leave, and at least one Pose width. The Pose stands in it at a spot, in front of a room: a warm wall and a wooden floor that follow the theme, dark or light, and a window over a food bowl and a water bowl, a litter box, a cat tree, a scratching board under a framed picture, cardboard boxes, a plant under a wall clock, a cat bed under a shelf, a floor lamp and a bookcase, one per spot. Spot 0 stays empty, because the cat sits there after every reload and would hide what stood there. A short yard shows fewer things, the window and bowls first, then the litter box and the cat tree.
 2. A 192 px block of four left-aligned lines, 2 px apart: the name in semibold, the Mood ("Content", "Busy" and so on) muted, "Lv 3 · 240 XP" muted, and the message line. The message line is empty unless a care action just happened.
-3. A 240 px block with three bars, 4 px apart, for Fullness, Happiness and Energy. Each bar is a row with the label on the left and the rounded value on the right, 2 px over a 6 px track (`raised`, radius 3) filled to the value in `accent`.
+3. A 240 px block with four bars, 4 px apart, for Fullness, Happiness, Energy and Cleanliness. Each bar is a row with the label on the left and the rounded value on the right, 2 px over a 6 px track (`raised`, radius 3) filled to the value in `accent`.
 4. A 256 px block with four buttons in a row that wraps, 8 px apart: Pet, Feed, Play and Sleep. Sleep reads Wake while the cat sleeps. While Agent sync is on, the muted Agent status line sits 12 px under the buttons.
 5. A muted ⚙ at the far right, at the top.
 
@@ -23,7 +23,7 @@ A tall panel, such as a dock on the right, is one centered column with 12 px bet
 1. A header row with "Herdr Buddy" in semibold on the left and a muted ⚙ on the right.
 2. The Pose.
 3. The same four lines, centered. The message line is 20 px tall.
-4. The same three bars, 8 px apart, with 4 px between each label row and its track.
+4. The same four bars, 8 px apart, with 4 px between each label row and its track.
 5. The four buttons in a centered row that wraps, 8 px apart.
 6. While Agent sync is on, the muted, centered Agent status line.
 
@@ -38,7 +38,7 @@ The cat is a 32 by 32 grid in ten colors: outline and eyes `#2b2130`, cream fur 
 
 Three more Poses show only while the cat roams, as GIFs with no still. `walk-right.gif` shows the cat galloping in place, seen from the side, in six frames and a 500 ms loop, so one spot is two loops. `walk-left.gif` is its mirror image. `groom.gif` shows the cat sitting where idle sits. It lifts a front paw, licks it, wipes a cheek and puts it back, in 17 frames and a loop of exactly 2000 ms.
 
-A Badge is a 9 by 9 one-color mark. There are ten: a heart (pet), a fish (feed), a ball of yarn (play), "Zz" (sleep), a fish bone (fullness), a low battery (energy), a broken heart (happiness), "?" (blocked), "✓" (done) and a gear (working).
+A Badge is a 9 by 9 one-color mark. There are eleven: a heart (pet), a fish (feed), a ball of yarn (play), "Zz" (sleep), a fish bone (fullness), a low battery (energy), a broken heart (happiness), stink lines over a litter box (cleanliness), "?" (blocked), "✓" (done) and a gear (working).
 
 The ⚙ swaps the panel body for a settings view. The ⚙ or the **Done** button goes back. A wide panel shows the settings in its one row with no title: a 256 px name block, a 200 px block with the three setting rows, a 256 px block with **Reset**, then **Done** and ⚙. A tall panel shows them in its column under a header that reads "Settings". In order:
 
@@ -61,7 +61,7 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
 | Wake | wakes up | asleep | none | none |
 
 - After an accepted Pet, Feed or Play, the cat shows the happy Pose with that action's Badge for 2 s. A press that crosses a Level shows "Level 4!" in place of the message. The Level is 1 + floor(XP / 100). XP never goes down.
-- A new Buddy starts with every Need at 80. Each whole minute changes fullness by −1/30 and happiness by −1/45. Energy changes by −1/60 while awake and +1/2 while asleep. The cat sleeps until Wake, even at full energy. Needs stay within 0 to 100. Nothing dies.
+- A new Buddy starts with every Need at 80. Each whole minute changes fullness by −1/30 and happiness by −1/45. Energy changes by −1/60 while awake and +1/2 while asleep. Cleanliness, the litter box, changes by −1/24 while awake and holds while asleep. The cat sleeps until Wake, even at full energy. Needs stay within 0 to 100. Nothing dies.
 - Away time counts too, up to 8 hours of it. Freeze time stops every change over time, and switching it off does not catch up on the frozen time.
 - The Mood is the first match in this order:
 
@@ -72,6 +72,7 @@ The buttons are always enabled. A rejected press changes nothing and shows its r
 | Hungry | fullness 20 or less | sad | fish bone |
 | Tired | energy 20 or less | sad | low battery |
 | Sad | happiness 20 or less | sad | broken heart |
+| Dirty | cleanliness 20 or less | sad | stink lines over a litter box |
 | Curious | Agent sync on, status blocked | idle | ? |
 | Celebrating | Agent sync on, status done | happy | ✓ |
 | Busy | Agent sync on, status working | idle | gear |
@@ -108,7 +109,7 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
 - The state is one key, `shared("herdr-buddy.state.v1")`:
 
   ```ts
-  { buddy: { name, fullness, happiness, energy, xp, sleeping, lastUpdatedAt, lastActionAt: { pet?, feed?, play? } },
+  { buddy: { name, fullness, happiness, energy, cleanliness, xp, sleeping, lastUpdatedAt, lastActionAt: { pet?, feed?, play? } },
     settings: { agentSync: true, freezeTime: false, reducedMotion: false } }
   ```
 
@@ -118,8 +119,8 @@ The cat roams only while all five of these hold: the panel is wide, it shows the
 - The root `v_flex` has `.on_size_change`, which stores the width and height, each divided by `settings().zoom`. Until the first report, the size is `{ width: Infinity, height: 160 }`. The panel is wide when the width is greater than the height. The Pose side is `max(1, floor((shorter side − 32) / 32)) × 32`.
 - Each render decides whether the cat may roam, from the five conditions above. When it may not, or when its spot is past `cells`, `render` replaces the roam with `settleRoam(roam, now − start, cells)`, where `start` is when the current run, sit or groom began. The file drawn is `walk-right.gif` or `walk-left.gif` during a run, `groom.gif` during a groom, and otherwise the Mood's Pose: `<pose>.gif`, or `<pose>.svg` with Reduced motion on.
 - In a wide panel the yard is a `relative` `div` with `flex_1`, `min_w(side)` and `h(side)`. Its own `.on_size_change` sets `cells` to `max(0, floor(width / zoom / side) − 1)`. Its background is `theme().surface` mixed with 12% of `#f0b27a`. It holds, in order, three `absolute` `div`s across its width for the floor, in rows of the Pose's grid, each row `side / 32` px: a baseboard on row 25 (`surface` with 75% of `#b0703c`), the floor on rows 26 to 31 (45%), and a board seam on row 28 (60%). Then the room's stills, `image("mods/herdr-buddy/assets/scene/<name>.svg")` at `size(side)`, `absolute`, `top(0)` and `left(spot × side)`. With `first` = 1 when `cells` is above 2 and 0 otherwise, each thing stands on `first + round(share × (cells − first))`, in this order: `window-bowls` 1/2, `litter-box` 0, `cat-tree` 1, `scratcher` 1/4, `boxes` 3/4, `plant` 1/8, `bed` 3/8, `lamp` 5/8, `bookcase` 7/8. A thing whose spot an earlier one took is skipped. The Pose's container sits in it with `absolute`, `top(0)` and `left(at × side)`, drawn last so the cat passes in front. With Reduced motion off, the container carries `.transition("left", policy)`, with `{ duration: |at − from| × 1000, easing: "linear" }` during a run and `{ duration: 200, easing: "linear" }` otherwise. In a tall panel the container is `relative` and `flex_none` in the column, with no transition. No element uses `loop`, `frames` or `spin`.
-- The art is generated. `scripts/art.mjs` holds the palette, a grid of `.` and `#` for each of the ten Badges, and for each Pose a 32-row base grid, named parts and a timeline. The base uses one character per color and `.` for transparent. A part redraws one rectangle of the grid at its `x` and `y`, and `_` in a part keeps the pixel under it. A frame is `{ ms, parts?, shift? }`: the base with its parts drawn in order, then the rows `shift.rows` moved by `shift.dy`. Every `ms` is a multiple of 10 and at least 60, and the script refuses a Pose with more than 24 frames. A Pose with `still: false` gets no SVG, and one with `mirror` also writes its frames flipped under that name.
-- The script's own GIF encoder, with no dependency, writes each GIF at 320 by 320 px: one global color table with entry 0 transparent, every frame whole and cleared before the next (disposal 2), and a NETSCAPE block that loops forever. It writes the first frame of each Mood Pose as the SVG still: `<rect>` runs with `viewBox="0 0 32 32"`, `width` and `height` 320, and `shape-rendering="crispEdges"`. `image()` draws the GIFs and stills. The ten Badges are SVG masks in `assets/badge/`, drawn with `svg()`. The room's nine things are 32-row grids, each standing on the bottom row, with a palette of their own that shares no color with the Pose's, written as stills to `assets/scene/`.
+- The art is generated. `scripts/art.mjs` holds the palette, a grid of `.` and `#` for each of the eleven Badges, and for each Pose a 32-row base grid, named parts and a timeline. The base uses one character per color and `.` for transparent. A part redraws one rectangle of the grid at its `x` and `y`, and `_` in a part keeps the pixel under it. A frame is `{ ms, parts?, shift? }`: the base with its parts drawn in order, then the rows `shift.rows` moved by `shift.dy`. Every `ms` is a multiple of 10 and at least 60, and the script refuses a Pose with more than 24 frames. A Pose with `still: false` gets no SVG, and one with `mirror` also writes its frames flipped under that name.
+- The script's own GIF encoder, with no dependency, writes each GIF at 320 by 320 px: one global color table with entry 0 transparent, every frame whole and cleared before the next (disposal 2), and a NETSCAPE block that loops forever. It writes the first frame of each Mood Pose as the SVG still: `<rect>` runs with `viewBox="0 0 32 32"`, `width` and `height` 320, and `shape-rendering="crispEdges"`. `image()` draws the GIFs and stills. The eleven Badges are SVG masks in `assets/badge/`, drawn with `svg()`. The room's nine things are 32-row grids, each standing on the bottom row, with a palette of their own that shares no color with the Pose's, written as stills to `assets/scene/`.
 - No network, no `exec`, no `hc` and no terminal reads or writes. The only write is the shared key, and the only command is `layout.toggle`.
 
 ## Watch out

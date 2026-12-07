@@ -288,17 +288,17 @@ test("two copies ticking together write once per shown change", (t) => {
   const a = open();
   const b = open();
   host.writes = [];
-  // Awake fullness 80 → 79.5 after 15 min, still shown as 80.
-  t.mock.timers.setTime(T0 + 15 * MIN);
+  // Awake cleanliness 80 → 79.5 after 12 min, still shown as 80.
+  t.mock.timers.setTime(T0 + 12 * MIN);
   a.tick();
   b.tick();
   assert.equal(host.writes.length, 0);
-  t.mock.timers.setTime(T0 + 16 * MIN);
+  t.mock.timers.setTime(T0 + 13 * MIN);
   a.tick();
   b.tick();
   assert.equal(host.writes.length, 1);
-  assert.equal(host.store[KEY].buddy.lastUpdatedAt, T0 + 16 * MIN);
-  assert.equal(host.store[KEY].buddy.fullness, 80 - 16 / 30);
+  assert.equal(host.store[KEY].buddy.lastUpdatedAt, T0 + 13 * MIN);
+  assert.equal(host.store[KEY].buddy.cleanliness, 80 - 13 / 24);
 });
 
 test("a hidden window ticks without writing, and catches up once shown", (t) => {
@@ -355,7 +355,7 @@ const SIDE = 128;
 const YARD = 6 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
-  "Fullness", "80", "Happiness", "80", "Energy", "80",
+  "Fullness", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
   "Pet", "Feed", "Play", "Sleep",
   "No coding agents here",
 ];
@@ -571,15 +571,15 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   const tree = p.render();
   const all = texts(tree);
   assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Pet")), [
-    "Fullness", "76", "Happiness", "77", "Energy", "78",
+    "Fullness", "76", "Happiness", "77", "Energy", "78", "Cleanliness", "75",
   ]);
   assert.deepEqual(
     nodes(tree).filter((n) => n.kind === "Progress").map((n) => [n.arg, arg(n, "value")]),
-    [["fullness", 76], ["happiness", 77], ["energy", 78]],
+    [["fullness", 76], ["happiness", 77], ["energy", 78], ["cleanliness", 75]],
   );
   assert.deepEqual(
     nodes(tree).filter((n) => n.kind === "ProgressIndicator").map((n) => arg(n, "w")),
-    ["76%", "77%", "78%"],
+    ["76%", "77%", "78%", "75%"],
   );
   assert.equal(host.writes.length, 0);
   assert.equal(host.store[KEY].buddy.fullness, 80);
@@ -1025,6 +1025,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     ["Hungry", POSE("sad"), () => (host.store[KEY] = stored({ fullness: 10 }))],
     ["Tired", POSE("sad"), () => (host.store[KEY] = stored({ energy: 10 }))],
     ["Sad", POSE("sad"), () => (host.store[KEY] = stored({ happiness: 10 }))],
+    ["Dirty", POSE("sad"), () => (host.store[KEY] = stored({ cleanliness: 10 }))],
     ["Curious", POSE("idle"), () => (host.spaces = [space("blocked")])],
     ["Celebrating", POSE("happy"), () => (host.spaces = [space("done")])],
   ]) {

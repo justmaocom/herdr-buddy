@@ -9,6 +9,7 @@ const MOODS = {
   hungry: "Hungry",
   tired: "Tired",
   sad: "Sad",
+  dirty: "Dirty",
   curious: "Curious",
   celebrating: "Celebrating",
   busy: "Busy",
@@ -52,7 +53,7 @@ test("every Agent status has its line, keyed by the status Herdr reports", () =>
 });
 
 test("every Need and care action has a label", () => {
-  assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", happiness: "Happiness", energy: "Energy" });
+  assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" });
   assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" });
 });
 

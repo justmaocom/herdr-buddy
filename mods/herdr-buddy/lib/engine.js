@@ -1,7 +1,7 @@
 import { ACTIONS, AWAY_CAP_MS, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
 import { levelOf } from "./model.js";
 
-export const NEEDS = ["fullness", "happiness", "energy"];
+export const NEEDS = ["fullness", "happiness", "energy", "cleanliness"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
 
 export function advanceTime(state, now) {
@@ -69,6 +69,7 @@ export function deriveMood(state, reaction, agentStatus) {
   if (buddy.fullness <= LOW_NEED) return { mood: "hungry", pose: "sad", badge: "fullness" };
   if (buddy.energy <= LOW_NEED) return { mood: "tired", pose: "sad", badge: "energy" };
   if (buddy.happiness <= LOW_NEED) return { mood: "sad", pose: "sad", badge: "happiness" };
+  if (buddy.cleanliness <= LOW_NEED) return { mood: "dirty", pose: "sad", badge: "cleanliness" };
   if (sync && agentStatus === "blocked") return { mood: "curious", pose: "idle", badge: "blocked" };
   if (sync && agentStatus === "done") return { mood: "celebrating", pose: "happy", badge: "done" };
   if (sync && agentStatus === "working") return { mood: "busy", pose: "idle", badge: "working" };

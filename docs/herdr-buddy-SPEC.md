@@ -21,7 +21,7 @@ v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Pose
 | F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls; one key hides and reopens it. |
 | F02 | P0 | One Buddy per app home: an original pixel-art cat on a 32×32 grid, named Mochi by default. |
 | F03 | P0 | Care actions Pet, Feed, Play and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
-| F04 | P0 | Needs (fullness, happiness, energy), XP and derived Level. |
+| F04 | P0 | Needs (fullness, happiness, energy, cleanliness), XP and derived Level. |
 | F05 | P0 | Four animated Mood Poses with stills, plus a Badge; roaming in a wide panel, with walk and groom Poses; Reduced motion setting. |
 | F06 | P0 | Local persistence through restart, hot reload and layout switches. |
 | F07 | P0 | Optional Agent status of the shown space, read only. |
@@ -43,7 +43,7 @@ These were verified against the installed Herdr 0.1.18 (`~/.config/herdr-app/AGE
 
   The yard's room is nine stills from the same script, on the Pose's grid, at `assets/scene/<name>.svg`: `window-bowls` (a window over a food bowl and a water bowl), `litter-box`, `cat-tree`, `scratcher` (a cardboard scratching board under a framed picture), `boxes` (cardboard boxes), `plant` (under a wall clock), `bed` (a cat bed under a shelf), `lamp` and `bookcase`. Each stands on the grid's bottom row, where the Buddy stands. They use a palette of their own that shares no color with the Pose's, so `panel.mjs` in the verify skill still finds the Buddy by color in front of them, and like the Buddy they keep their own colors in every theme. The wall and floor behind them are not art: they are `theme().surface` mixed with a fixed warm color, so they turn dark in a dark theme and light in a light one. The wall is the surface with 12% of `#f0b27a`. The floor fills the grid's rows 26 to 31 with 45% of `#b0703c`, under a baseboard on row 25 at 75% and with a board seam on row 28 at 60%.
 
-  A Badge is a one-color 9×9 SVG mask at `assets/badge/<badge>.svg`, named by the `badge` value of `deriveMood`. It is drawn with `svg()` and tinted from `theme()`, which keeps it readable in light and dark. Unlike `image()`, `svg()` rasterizes at the drawn size, so a Badge is drawn at a multiple of 9 px (27 or 36). Measured 2026-11-30 on Herdr 0.1.18 at 1×: 0% blended pixels at 27 and 36 px, 16–23% at 32 px. Text glyphs were rejected: they cover only 4 of the 10 Badges, render anti-aliased in the person's `ui_font`, and clash with the pixel art.
+  A Badge is a one-color 9×9 SVG mask at `assets/badge/<badge>.svg`, named by the `badge` value of `deriveMood`. It is drawn with `svg()` and tinted from `theme()`, which keeps it readable in light and dark. Unlike `image()`, `svg()` rasterizes at the drawn size, so a Badge is drawn at a multiple of 9 px (27 or 36). Measured 2026-11-30 on Herdr 0.1.18 at 1×: 0% blended pixels at 27 and 36 px, 16–23% at 32 px. Text glyphs were rejected: they covered only 4 of the first 10 Badges, render anti-aliased in the person's `ui_font`, and clash with the pixel art.
 - **Motion:** native only, and no timer drives it. A Pose moves through its GIF, which the host plays at each frame's delay, and only while the Herdr window is the active window (`window().active`). Otherwise the GIF holds its frame. A re-render does not restart a GIF, and showing a different file starts that file at its first frame. A roaming Buddy moves along the yard by one `.transition("left", policy)` on its absolutely placed Pose. The host tweens it natively. A re-render with the same target does not restart the tween. A policy given on the same render as a new target applies to that tween. The host works out where a tween in flight is by the easing of the newest policy, so the Pose keeps one easing, `linear`, for runs and glides alike. A new target then starts from the drawn position. No element animates by `loop`, `frames` or `spin`, and no JS animation loop is allowed.
 - **Agent status:** `spaces().find((s) => s.active)?.status`. Herdr already ranks blocked > done > working > idle; `null` means none. No `agents()` aggregation, no polling, no terminal content.
 - **Storage:** one Buddy per app home under `shared("herdr-buddy.state.v1")` ([ADR 0002](adr/0002-version-in-storage-key.md)). `setShared` re-renders every mod in the window, so writes stay rare ([ADR 0001](adr/0001-time-by-derivation-rare-writes.md)). Other mods can read shared data, so store nothing sensitive. Read the latest value right before each mutation, never a cached snapshot. Never write in `render`. Never write while `checking()` is true. Two separate app processes are not a supported sync case: the host is last-write-wins.
@@ -66,7 +66,7 @@ A wide panel shows one row with no title, left to right:
 
 1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge. It is furnished as a room: the wall and floor from the theme (§3, Colors and art), and up to nine things, one per spot, each a Pose-sized still drawn behind the Buddy. Each thing has a share of the way along the yard, from the first spot it may use to the last, and stands on the spot nearest that share. In order of priority: the window over the bowls at 1/2, the litter box at 0, the cat tree at 1, the scratching board at 1/4, the boxes at 3/4, the plant at 1/8, the bed at 3/8, the lamp at 5/8 and the bookcase at 7/8. The first spot is 1 when the yard has four spots or more, and 0 otherwise: the Buddy sits on spot 0 after every reload and would hide whatever stood there. When two things land on one spot, the later one is left out, so a short yard keeps the window and bowls, then the litter box and the cat tree. A yard of 6 spots shows the first five, and all nine show from 10 spots on. From 7 to 9 spots the later things take turns as the yard widens: 8 spots show the lamp but not the bed or the bookcase, 9 show those two but not the lamp.
 2. The stage text, 192 px wide and left aligned: name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
-3. Three labeled bars with numbers (Fullness, Happiness, Energy), 240 px wide.
+3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness), 240 px wide.
 4. Four buttons (Pet, Feed, Play, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
 5. ⚙, at the far right and at the top.
 
@@ -76,7 +76,7 @@ A tall panel shows, top to bottom:
 
 1. A header with "Herdr Buddy" and ⚙.
 2. The stage: Pose with Badge, name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
-3. Three labeled bars with numbers (Fullness, Happiness, Energy).
+3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness).
 4. Four buttons: Pet, Feed, Play, and Sleep/Wake (one toggle).
 5. An Agent status line.
 
@@ -92,7 +92,7 @@ Behavior:
 
 ## 5. Game model
 
-**Defaults:** fullness = happiness = energy = 80, xp = 0, awake. Needs are stored fractionally, clamped to 0–100 and shown rounded. XP is a nonnegative integer that never decreases. Level = 1 + floor(xp / 100). There is no death, no permanent loss and no stat that only drops.
+**Defaults:** fullness = happiness = energy = cleanliness = 80, xp = 0, awake. Cleanliness is how clean the Buddy's litter box is. Needs are stored fractionally, clamped to 0–100 and shown rounded. XP is a nonnegative integer that never decreases. Level = 1 + floor(xp / 100). There is no death, no permanent loss and no stat that only drops.
 
 | Care action | Effect | Conditions | Cooldown | Reaction |
 |---|---|---|---|---|
@@ -117,20 +117,22 @@ Rules for care actions:
 | Happiness | −1/45 |
 | Energy, awake | −1/60 |
 | Energy, asleep | +1/2 |
+| Cleanliness, awake | −1/24 |
+| Cleanliness, asleep | 0 |
 
-Fullness and happiness keep dropping while asleep. Sleep lasts until Wake, even at full energy.
+Fullness and happiness keep dropping while asleep. Cleanliness holds, because a sleeping cat does not use the litter box. Sleep lasts until Wake, even at full energy.
 
 - **Display:** shown Needs = `advanceTime(stored, now)`, and elapsed = clamp(now − `lastUpdatedAt`, 0, 8 h).
 - **Minute timer:** once a minute, only while `window()?.visible`, read the latest state and advance it.
   - If a rounded Need changed, write. When the elapsed time was capped, set `lastUpdatedAt = now` so the excess is discarded. Otherwise move `lastUpdatedAt` forward by the whole minutes applied, which keeps the partial minute.
   - If `now < lastUpdatedAt` (the clock went back), write with `lastUpdatedAt = now`.
   - Otherwise do nothing.
-- **Write rate:** while visible and awake, this writes about every 20–30 min. While asleep it writes every 2 min until energy is full.
+- **Write rate:** while visible and awake, each Need's shown value changes once every 24 (cleanliness), 30 (fullness), 45 (happiness) or 60 (energy) min. This therefore writes about every 9 min on average, 1 to 24 min apart: 164 writes in a simulated day of ticks from a fresh Buddy. While asleep it writes every 2 min until energy is full.
 - **Why the cap only hits Away time:** while visible, `lastUpdatedAt` never falls more than an hour behind, unless every Need is pinned at a bound and time changes nothing anyway. A stale `lastUpdatedAt` therefore only builds up during Away time, which is how only 8 h of it counts.
 - **Freeze time:** nothing changes with time. Toggling it advances with the old setting, then sets `lastUpdatedAt = now`, so frozen time is never backfilled.
 - **Clock rollback:** elapsed below 0 counts as 0. A `lastActionAt` in the future counts as no cooldown.
 
-The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness and −16 energy per day. Starting from 80, the Buddy turns Hungry after about 1.9 days unfed, Sad after about 2.8 days and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds a day; tune after living with it.
+The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness, −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days, Hungry after about 1.9 days unfed, Sad after about 2.8 days and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds a day; tune after living with it.
 
 **Mood**, highest first; derived on read, never stored:
 
@@ -141,6 +143,7 @@ The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is
 | Hungry | fullness ≤ 20 | sad | fullness (fish bone) |
 | Tired | energy ≤ 20 | sad | energy (low battery) |
 | Sad | happiness ≤ 20 | sad | happiness (broken heart) |
+| Dirty | cleanliness ≤ 20 | sad | cleanliness (stink lines over a litter box) |
 | Curious | agent sync on, status blocked | idle | blocked (?) |
 | Celebrating | agent sync on, status done | happy | done (✓) |
 | Busy | agent sync on, status working | idle | working (gear) |
@@ -187,6 +190,7 @@ interface BuddyState {
     fullness: number;   // 0–100, fractional
     happiness: number;  // 0–100, fractional
     energy: number;     // 0–100, fractional
+    cleanliness: number; // 0–100, fractional
     xp: number;         // nonnegative integer
     sleeping: boolean;
     lastUpdatedAt: number; // time anchor
@@ -258,7 +262,7 @@ herdr-buddy/
 
 - No network, no `exec`/`hc`, no terminal access and no telemetry. The only command the mod runs is `layout.toggle` on its own blocks, from the key. All art is original, generated in the repo by `scripts/art.mjs`.
 - The only file write is the host-managed shared key. Never store credentials, prompts, output or project paths.
-- There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy may roam, and re-renders only when a run or a pause starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 20–30 min while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
+- There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy may roam, and re-renders only when a run or a pause starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 9 min on average while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
 - README records one measurement: Activity Monitor CPU over 5 idle minutes with the mod on and off, plus the app version and hardware. It claims no numeric target.
 
 ## 10. Tests and acceptance
@@ -268,7 +272,7 @@ herdr-buddy/
 | T01 Install | `herdr-app check` passes; the panel docks into `buddy-dev` as a 160 px strip along the bottom, without touching terminals or shipped files. |
 | T02 Interaction | Each care action obeys its conditions and cooldown; a rejection shows a reason; clicking the Buddy equals Pet; Poses, Badges and bars update. |
 | T03 Bounds | Needs stay within 0–100; Level is correct at XP thresholds; rejected actions and Pet at happiness 100 grant no XP; "Level N!" appears on crossing. |
-| T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping, Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
+| T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping (energy recovers, cleanliness holds), Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
 | T05 Persistence | Name, Needs, XP, sleep, settings and cooldowns survive restart, hot reload and a layout switch. |
 | T06 Multiple copies | Two copies ticking together advance time once and write at most once; sequential actions in different copies use the latest state. |
 | T07 Agent | All statuses plus `null` map to the right Mood and line; agent sync off ignores agents; no command is ever sent to an agent or a terminal. |

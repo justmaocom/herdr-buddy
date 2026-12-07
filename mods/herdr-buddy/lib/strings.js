@@ -4,7 +4,7 @@ export const TITLE = "Herdr Buddy";
 export const SETTINGS_GLYPH = "⚙";
 export const SETTINGS_TITLE = "Settings";
 
-export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy" };
+export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" };
 
 export const ACTION_LABELS = { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" };
 
@@ -14,6 +14,7 @@ export const MOOD_LABELS = {
   hungry: "Hungry",
   tired: "Tired",
   sad: "Sad",
+  dirty: "Dirty",
   curious: "Curious",
   celebrating: "Celebrating",
   busy: "Busy",
