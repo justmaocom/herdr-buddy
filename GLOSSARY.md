@@ -23,12 +23,16 @@ _Avoid_: rank, stage
 ## Care
 
 **Care action**:
-One of Pet, Feed, Play, Sleep or Wake, done by a person to the Buddy.
+One of Pet, Feed, Play, Clean, Sleep or Wake, done by a person for the Buddy.
 _Avoid_: command, interaction
 
 **Pet**:
 The care action of stroking the Buddy; clicking the Buddy does the same.
 _Avoid_: pat, cuddle
+
+**Clean**:
+The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it.
+_Avoid_: scoop, wash, bathe
 
 **Sleep**:
 The care action that puts the Buddy to bed; it stays asleep until Wake.

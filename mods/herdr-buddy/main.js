@@ -306,7 +306,7 @@ export default class Buddy extends View {
   panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
-    const care = ["pet", "feed", "play", buddy.sleeping ? "wake" : "sleep"];
+    const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from } = this.roam;
     // Render settles a Buddy that may not roam, so only a roaming one runs or grooms.

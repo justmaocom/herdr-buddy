@@ -17,7 +17,7 @@ The Buddy is one stored value per app home: the key `herdr-buddy.state.v1` in `s
 - Save a file of the mod (a sync) to hot reload it.
 - Switch layouts from the palette (`layout.switch`) and back.
 - Quit and reopen Herdr.
-- Click Pet, Feed, Play or Sleep/Wake in the strip.
+- Click Pet, Feed, Play, Clean or Sleep/Wake in the strip.
 
 ## Driving it with herdr-app
 

@@ -20,7 +20,7 @@ v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Pose
 |---|---|---|
 | F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls; one key hides and reopens it. |
 | F02 | P0 | One Buddy per app home: an original pixel-art cat on a 32×32 grid, named Mochi by default. |
-| F03 | P0 | Care actions Pet, Feed, Play and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
+| F03 | P0 | Care actions Pet, Feed, Play, Clean and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
 | F04 | P0 | Needs (fullness, happiness, energy, cleanliness), XP and derived Level. |
 | F05 | P0 | Four animated Mood Poses with stills, plus a Badge; roaming in a wide panel, with walk and groom Poses; Reduced motion setting. |
 | F06 | P0 | Local persistence through restart, hot reload and layout switches. |
@@ -67,7 +67,7 @@ A wide panel shows one row with no title, left to right:
 1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge. It is furnished as a room: the wall and floor from the theme (§3, Colors and art), and up to nine things, one per spot, each a Pose-sized still drawn behind the Buddy. Each thing has a share of the way along the yard, from the first spot it may use to the last, and stands on the spot nearest that share. In order of priority: the window over the bowls at 1/2, the litter box at 0, the cat tree at 1, the scratching board at 1/4, the boxes at 3/4, the plant at 1/8, the bed at 3/8, the lamp at 5/8 and the bookcase at 7/8. The first spot is 1 when the yard has four spots or more, and 0 otherwise: the Buddy sits on spot 0 after every reload and would hide whatever stood there. When two things land on one spot, the later one is left out, so a short yard keeps the window and bowls, then the litter box and the cat tree. A yard of 6 spots shows the first five, and all nine show from 10 spots on. From 7 to 9 spots the later things take turns as the yard widens: 8 spots show the lamp but not the bed or the bookcase, 9 show those two but not the lamp.
 2. The stage text, 192 px wide and left aligned: name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
 3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness), 240 px wide.
-4. Four buttons (Pet, Feed, Play, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
+4. Five buttons in a row that wraps (Pet, Feed, Play, Clean, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
 5. ⚙, at the far right and at the top.
 
 Blocks are 24 px apart inside 16 px of padding, and every line is 20 px tall. The row wraps on a narrow window, and the panel scrolls down.
@@ -77,14 +77,14 @@ A tall panel shows, top to bottom:
 1. A header with "Herdr Buddy" and ⚙.
 2. The stage: Pose with Badge, name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
 3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness).
-4. Four buttons: Pet, Feed, Play, and Sleep/Wake (one toggle).
+4. Five buttons: Pet, Feed, Play, Clean, and Sleep/Wake (one toggle).
 5. An Agent status line.
 
 In both shapes, the Agent status line shows only when agent sync is on, even while the Buddy is asleep. The Pose is square, at the largest whole multiple of 32 px that fits: the height minus 32 in a wide panel (128 px in the 160 px strip), the width minus 32 in a tall one (160 px at 200, 192 px at 240, 320 px at 360), never below 32. Each art pixel then covers whole screen pixels at 1×. The Badge is 27 px, at the Pose's top, and hangs 18 px past the Pose's right edge so it clears the ears. In a tall panel it hangs no farther than the panel's edge: min(18, (width − side) / 2) px.
 
 Behavior:
 
-- **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi is too tired", "Ready in 12s".
+- **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi is too tired", "Mochi's litter box is already clean", "Ready in 12s".
 - **Messages:** an accepted action shows its Reaction on the same line. Crossing a level shows "Level N!" there; v0.1 adds no celebration Pose.
 - **Settings:** ⚙ swaps the panel body for a settings view: a name field (`InputState`), toggles for agent sync, Freeze time and reduced motion, Reset, and Done. Reset turns into "Confirm reset / Cancel" and acts only on Confirm. A wide panel shows them in its one row, with ⚙ last and no title. A tall panel shows them in the column under a "Settings" header. No overlay is used.
 - **Input:** no focus stealing and no sound. Only the name field takes the keyboard, and only when clicked. One global key, ⌘⇧B, hides and shows the panel (§3, Key).
@@ -99,13 +99,14 @@ Behavior:
 | Pet | happiness +5; XP +2 only if the shown (rounded) happiness was < 100 | awake | 5 s | ♥ |
 | Feed | fullness +20, XP +3 | awake; fullness ≤ 95 | 30 s | eating |
 | Play | happiness +15, energy −10, XP +5 | awake; energy ≥ 10 | 60 s | playing |
+| Clean | cleanliness +100 (clamped: the box is fully clean), XP +3 | cleanliness ≤ 95; awake or asleep, since the person cleans the box | — | clean |
 | Sleep | asleep | awake | — | (Asleep Mood) |
 | Wake | awake | asleep | — | none |
 
 Rules for care actions:
 
 - A rejected action changes nothing, grants no XP and starts no cooldown.
-- Cooldowns are per action and persisted as `lastActionAt`.
+- Cooldowns are per action and persisted as `lastActionAt`. Clean has none, but an accepted Clean is stamped there too.
 - An accepted action first advances time to now, then validates, applies its effect, sets `lastUpdatedAt = now` (dropping any partial minute) and writes.
 - A Reaction lasts 2 s through `cx.timer.after`. It belongs to the view, not the shared state; a new Reaction cancels the previous timer.
 
@@ -132,14 +133,14 @@ Fullness and happiness keep dropping while asleep. Cleanliness holds, because a 
 - **Freeze time:** nothing changes with time. Toggling it advances with the old setting, then sets `lastUpdatedAt = now`, so frozen time is never backfilled.
 - **Clock rollback:** elapsed below 0 counts as 0. A `lastActionAt` in the future counts as no cooldown.
 
-The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness, −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days, Hungry after about 1.9 days unfed, Sad after about 2.8 days and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds a day; tune after living with it.
+The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness, −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days without a Clean, Hungry after about 1.9 days unfed, Sad after about 2.8 days and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds and about one Clean a day; tune after living with it.
 
 **Mood**, highest first; derived on read, never stored:
 
 | Mood | When | Pose | Badge |
 |---|---|---|---|
 | Asleep | asleep | sleep | sleep (Zz) |
-| Reacting | a Reaction is showing | happy | pet (heart), feed (fish) or play (ball of yarn) |
+| Reacting | a Reaction is showing | happy | pet (heart), feed (fish), play (ball of yarn) or clean (sparkle) |
 | Hungry | fullness ≤ 20 | sad | fullness (fish bone) |
 | Tired | energy ≤ 20 | sad | energy (low battery) |
 | Sad | happiness ≤ 20 | sad | happiness (broken heart) |
@@ -194,7 +195,7 @@ interface BuddyState {
     xp: number;         // nonnegative integer
     sleeping: boolean;
     lastUpdatedAt: number; // time anchor
-    lastActionAt: Partial<Record<'pet' | 'feed' | 'play', number>>;
+    lastActionAt: Partial<Record<'pet' | 'feed' | 'play' | 'clean', number>>;
   };
   settings: {
     agentSync: boolean;     // default true
@@ -254,7 +255,7 @@ herdr-buddy/
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
 - Every pure function in `model.js` and `engine.js` takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
 - `roam.js` reads no clock. A roam is `{ kind, at, from, steps }`: `kind` is `"sit"`, `"run"` or `"groom"`, `at` is the spot the Buddy is at or runs to, `from` is the spot a run started at, and `steps` counts the ticks left. `ROAM_START` is a one-tick sit at spot 0. `stepRoam(roam, cells, random)` advances one tick, where `cells` is the highest spot and `random` is `Math.random` or a seeded stand-in. When nothing a person sees changes, it lowers `steps` in place and returns the same object, so `main.js` re-renders only for a new one. `settleRoam(roam, ms, cells)` turns a run into a sit at the spot nearest where it is drawn `ms` after it began, and a groom into a sit on its spot, never past `cells`. A sit already in range comes back as the same object.
-- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }` with code `asleep`, `full`, `tooTired`, `cooldown`, `alreadyAwake` or `alreadyAsleep`, and the cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed or Play and `null` otherwise.
+- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }`. Pet, Feed, Play and Clean check `asleep`, `full`, `tooTired`, `clean` and `cooldown` in that order, and Sleep and Wake give `alreadyAsleep` or `alreadyAwake`. The cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed, Play or Clean and `null` otherwise.
 - `tick` returns the state to write, or `null` when the minute timer should write nothing.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
 
@@ -270,7 +271,7 @@ herdr-buddy/
 | Test | Pass condition |
 |---|---|
 | T01 Install | `herdr-app check` passes; the panel docks into `buddy-dev` as a 160 px strip along the bottom, without touching terminals or shipped files. |
-| T02 Interaction | Each care action obeys its conditions and cooldown; a rejection shows a reason; clicking the Buddy equals Pet; Poses, Badges and bars update. |
+| T02 Interaction | Each care action obeys its conditions and cooldown, and Clean is accepted while the Buddy sleeps; a rejection shows a reason; clicking the Buddy equals Pet; Poses, Badges and bars update. |
 | T03 Bounds | Needs stay within 0–100; Level is correct at XP thresholds; rejected actions and Pet at happiness 100 grant no XP; "Level N!" appears on crossing. |
 | T04 Time | Fake-clock tests cover 1 h of decay, the 8 h Away cap (20 h away followed by two ticks gives exactly 8 h of decay), sleeping (energy recovers, cleanliness holds), Freeze time on and off, clock rollback for both Needs and cooldowns, partial-minute carry, and repeated ticks with no change producing no write. |
 | T05 Persistence | Name, Needs, XP, sleep, settings and cooldowns survive restart, hot reload and a layout switch. |

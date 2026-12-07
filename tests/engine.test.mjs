@@ -133,6 +133,8 @@ const REJECTED = [
   ["Play while asleep", { sleeping: true }, "play", NOW, { code: "asleep" }],
   ["Feed above 95, unrounded", { fullness: 95.4 }, "feed", NOW, { code: "full" }],
   ["Play below 10, unrounded", { energy: 9.6 }, "play", NOW, { code: "tooTired" }],
+  ["Clean above 95, unrounded", { cleanliness: 95.4 }, "clean", NOW, { code: "clean" }],
+  ["Clean asleep and above 95", { sleeping: true, cleanliness: 100 }, "clean", NOW, { code: "clean" }],
   ["Play at 10.2 after 1 h awake (9.2)", { energy: 10.2 }, "play", NOW + HOUR, { code: "tooTired" }],
   ["Pet 4999 ms into its cooldown", { lastActionAt: { pet: NOW } }, "pet", NOW + 4999, { code: "cooldown", secondsLeft: 1 }],
   ["Feed with 12 s left", { lastActionAt: { feed: NOW } }, "feed", NOW + 18 * SEC, { code: "cooldown", secondsLeft: 12 }],
@@ -162,6 +164,9 @@ const ACCEPTED = [
   ["Pet at 100 earns no XP", { happiness: 100 }, "pet", { lastActionAt: { pet: NOW } }, "pet"],
   ["Feed at 95 clamps to 100", { fullness: 95 }, "feed", { fullness: 100, xp: 3, lastActionAt: { feed: NOW } }, "feed"],
   ["Play at energy 10 and happiness 95", { energy: 10, happiness: 95 }, "play", { happiness: 100, energy: 0, xp: 5, lastActionAt: { play: NOW } }, "play"],
+  ["Clean at 95 fills to 100", { cleanliness: 95 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
+  ["Clean at 0 fills to 100", { cleanliness: 0 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
+  ["Clean while asleep", { sleeping: true, cleanliness: 10 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
   ["Sleep", {}, "sleep", { sleeping: true }, null],
   ["Wake", { sleeping: true }, "wake", { sleeping: false }, null],
 ];
@@ -203,7 +208,7 @@ test("Sleep and Wake advance time with the old sleep state", () => {
 });
 
 test("every accepted care action anchors time to now, dropping the partial minute", () => {
-  for (const [action, buddy] of [["pet", {}], ["feed", {}], ["play", {}], ["sleep", {}], ["wake", { sleeping: true }]]) {
+  for (const [action, buddy] of [["pet", {}], ["feed", {}], ["play", {}], ["clean", {}], ["sleep", {}], ["wake", { sleeping: true }]]) {
     assert.equal(applyAction(stateWith(buddy), action, NOW + 90 * SEC).state.buddy.lastUpdatedAt, NOW + 90 * SEC, action);
   }
 });
@@ -214,6 +219,12 @@ test("each cooldown ends at exactly its length", () => {
     assert.equal(out.accepted, true, action);
     assert.equal(out.state.buddy.lastActionAt[action], NOW + ms, action);
   }
+});
+
+test("Clean has no cooldown: it is accepted the same ms it was last done", () => {
+  const out = applyAction(stateWith({ cleanliness: 50, lastActionAt: { clean: NOW } }), "clean", NOW);
+  assert.equal(out.accepted, true);
+  assert.equal(out.state.buddy.cleanliness, 100);
 });
 
 test("a lastActionAt in the future counts as no cooldown and is overwritten", () => {
@@ -292,7 +303,7 @@ test("agent statuses drive Moods only while agent sync is on", () => {
 });
 
 test("a Reaction shows as its Badge on the happy Pose", () => {
-  for (const reaction of ["pet", "feed", "play"]) {
+  for (const reaction of ["pet", "feed", "play", "clean"]) {
     assert.deepEqual(moodOf({ reaction }), { mood: "reacting", pose: "happy", badge: reaction }, reaction);
   }
 });

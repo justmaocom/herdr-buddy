@@ -40,4 +40,6 @@ export const ACTIONS = deepFreeze({
   pet: { cooldownMs: 5_000, effect: { happiness: 5 }, xp: 2 },
   feed: { cooldownMs: 30_000, effect: { fullness: 20 }, xp: 3, maxFullness: 95 },
   play: { cooldownMs: 60_000, effect: { happiness: 15, energy: -10 }, xp: 5, minEnergy: 10 },
+  // The person cleans the litter box, so a sleeping Buddy is no reason to refuse.
+  clean: { cooldownMs: 0, effect: { cleanliness: 100 }, xp: 3, maxCleanliness: 95, whileAsleep: true },
 });

@@ -48,10 +48,11 @@ export function applyAction(state, action, now) {
     return accept({ ...buddy, sleeping }, null, false);
   }
 
-  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, minEnergy = NEED_MIN } = ACTIONS[action];
-  if (buddy.sleeping) return reject("asleep");
+  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
+  if (buddy.sleeping && !whileAsleep) return reject("asleep");
   if (buddy.fullness > maxFullness) return reject("full");
   if (buddy.energy < minEnergy) return reject("tooTired");
+  if (buddy.cleanliness > maxCleanliness) return reject("clean");
   const elapsed = now - (buddy.lastActionAt[action] ?? -Infinity);
   if (elapsed >= 0 && elapsed < cooldownMs) return reject("cooldown", { secondsLeft: Math.ceil((cooldownMs - elapsed) / 1000) });
 

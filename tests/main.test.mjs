@@ -356,7 +356,7 @@ const YARD = 6 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
   "Fullness", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
-  "Pet", "Feed", "Play", "Sleep",
+  "Pet", "Feed", "Play", "Clean", "Sleep",
   "No coding agents here",
 ];
 
@@ -595,13 +595,41 @@ test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep c
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "wake")), ["Wake"]);
   assert.equal(byId(tree, "sleep"), undefined);
-  assert.deepEqual(body(tree).slice(-5, -1), ["Pet", "Feed", "Play", "Wake"]);
+  assert.deepEqual(body(tree).slice(-6, -1), ["Pet", "Feed", "Play", "Clean", "Wake"]);
   assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
   assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Lv 1 · 2 XP"] });
   p.click("wake");
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "sleep")), ["Sleep"]);
   assert.equal(byId(tree, "wake"), undefined);
+});
+
+test("Clean empties a dirty litter box with its Reaction and sparkle, is refused once the box is clean, and works asleep", () => {
+  host.store[KEY] = stored({ cleanliness: 10 });
+  const p = open();
+  assert.deepEqual(stage(p.render()), { pose: POSE("sad"), badge: BADGE("cleanliness"), lines: ["Mochi", "Dirty", "Lv 1 · 0 XP"] });
+  host.writes = [];
+  p.click("clean");
+  assert.deepEqual([host.writes.length, host.store[KEY].buddy.cleanliness], [1, 100]);
+  assert.deepEqual(stage(p.render()), {
+    pose: POSE("happy"),
+    badge: BADGE("clean"),
+    lines: ["Mochi", "Reacting", "Lv 1 · 3 XP", "Mochi's litter box is clean"],
+  });
+  p.click("clean");
+  assert.equal(host.writes.length, 1);
+  assert.deepEqual(stage(p.render()).lines, ["Mochi", "Content", "Lv 1 · 3 XP", "Mochi's litter box is already clean"]);
+
+  reset();
+  host.store[KEY] = stored({ sleeping: true, cleanliness: 10 });
+  const asleep = open();
+  asleep.click("clean");
+  assert.equal(host.store[KEY].buddy.cleanliness, 100);
+  assert.deepEqual(stage(asleep.render()), {
+    pose: POSE("sleep"),
+    badge: BADGE("sleep"),
+    lines: ["Mochi", "Asleep", "Lv 1 · 3 XP", "Mochi's litter box is clean"],
+  });
 });
 
 const space = (status, active = true) => ({ active, status });

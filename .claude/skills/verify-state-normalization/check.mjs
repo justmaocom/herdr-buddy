@@ -27,7 +27,7 @@ const shuffle = (xs) => xs.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map(
 
 // ---- Oracle: spec §7, written without model.js so the two can disagree ----
 const NEEDS = ["fullness", "happiness", "energy", "cleanliness"];
-const ACTION_KEYS = ["pet", "feed", "play"];
+const ACTION_KEYS = ["pet", "feed", "play", "clean"];
 const BUDDY_KEYS = ["name", ...NEEDS, "xp", "sleeping", "lastUpdatedAt", "lastActionAt"];
 const SETTING_KEYS = ["agentSync", "freezeTime", "reducedMotion"];
 const isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -111,7 +111,7 @@ const storedText = () =>
     buddy: () => r() < 0.9 ? shaped({
       name: or(STRS), fullness: or(NUMS), happiness: or(NUMS), energy: or(NUMS), cleanliness: or(NUMS), xp: or(NUMS),
       sleeping: or(BOOLS), lastUpdatedAt: or(NUMS),
-      lastActionAt: () => r() < 0.85 ? shaped({ pet: or(NUMS), feed: or(NUMS), play: or(NUMS) }) : any(1),
+      lastActionAt: () => r() < 0.85 ? shaped({ pet: or(NUMS), feed: or(NUMS), play: or(NUMS), clean: or(NUMS) }) : any(1),
     }) : any(1),
     settings: () => r() < 0.9 ? shaped({ agentSync: or(BOOLS), freezeTime: or(BOOLS), reducedMotion: or(BOOLS) }) : any(1),
   });

@@ -63,7 +63,7 @@ const STORED = {
     xp: 250,
     sleeping: true,
     lastUpdatedAt: NOW - 123_456,
-    lastActionAt: { pet: NOW - 1_000, feed: NOW - 20_000, play: NOW - 50_000 },
+    lastActionAt: { pet: NOW - 1_000, feed: NOW - 20_000, play: NOW - 50_000, clean: NOW - 90_000 },
   },
   settings: { agentSync: false, freezeTime: true, reducedMotion: true },
 };
@@ -165,12 +165,12 @@ test("a missing or non-finite lastUpdatedAt becomes now", () => {
   assert.equal(normalizeState(withBuddy({ lastUpdatedAt: NOW + 9 }), NOW).buddy.lastUpdatedAt, NOW + 9);
 });
 
-test("lastActionAt keeps only finite numbers under pet, feed and play", () => {
+test("lastActionAt keeps only finite numbers under pet, feed, play and clean", () => {
   const out = normalizeState(
-    withBuddy({ lastActionAt: { pet: NOW, feed: "1", play: NaN, sleep: NOW, nap: NOW } }),
+    withBuddy({ lastActionAt: { pet: NOW, feed: "1", play: NaN, clean: NOW - 1, sleep: NOW, nap: NOW } }),
     NOW,
   );
-  assert.deepEqual(out.buddy.lastActionAt, { pet: NOW });
+  assert.deepEqual(out.buddy.lastActionAt, { pet: NOW, clean: NOW - 1 });
 });
 
 test("an invalid or non-string name falls back to Mochi; a valid one is trimmed", () => {
