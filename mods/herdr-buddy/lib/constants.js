@@ -18,6 +18,19 @@ export const LONGEST_SIT = 3;
 export const GROOM_TICKS = 4;
 export const GROOM_CHANCE = 1 / 3;
 
+// Visits: trips to a thing in the yard. The food bowl is on the left of the window-bowls spot and the water bowl on its right.
+// beside: where it stands from the thing's spot. lift: art pixels its Pose is drawn up, so the thing shows under it. ticks: how long it stays.
+export const VISITS = deepFreeze({
+  sleep: { thing: "bed", beside: 0, lift: 4, pose: "sleep", ticks: Infinity },
+  eat: { thing: "window-bowls", beside: -1, lift: 0, pose: "eat", ticks: 4 },
+  drink: { thing: "window-bowls", beside: 1, lift: 0, pose: "drink", ticks: 3 },
+  perch: { thing: "cat-tree", beside: 0, lift: 18, pose: "perch", ticks: 6 },
+  scratch: { thing: "scratcher", beside: 0, lift: 3, pose: "happy", ticks: 3 },
+  litter: { thing: "litter-box", beside: 0, lift: 6, pose: "idle", ticks: 4 },
+});
+// One new run in four is a trip to a Visit the Buddy makes by itself.
+export const VISIT_CHANCE = 1 / 4;
+
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
 export const NEED_MAX = 100;
