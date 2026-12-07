@@ -66,7 +66,7 @@ The Mood when nothing else applies.
 _Avoid_: idle (that is an Agent status)
 
 **Pose**:
-The drawing of the Buddy that is shown: an animated drawing that loops through its frames. The four Mood Poses (idle, happy, sleep and sad) each also have a still of their first frame, shown while Reduced motion is on. The walk and groom Poses show only while the Buddy roams and have no still.
+The drawing of the Buddy that is shown: an animated drawing that loops through its frames. The four Mood Poses (idle, happy, sleep and sad) each also have a still of their first frame, shown while Reduced motion is on. The walk and groom Poses, and the eat, drink and perch Poses of its Visits, show only while the Buddy moves in the yard and have no still.
 _Avoid_: sprite, frame (one picture inside a Pose), art state
 
 **Badge**:
@@ -84,11 +84,15 @@ _Avoid_: vertical, sidebar
 ## Roaming
 
 **Roaming**:
-What a Content or Busy Buddy does by itself in a wide panel: it runs to another spot in the yard, then pauses to sit or groom, again and again. Each copy of the panel roams on its own, and nothing about it is stored.
+What a Content or Busy Buddy does by itself in a wide panel: it runs to another spot in the yard, then pauses to sit or groom, again and again, and now and then makes a Visit instead of a run. Each copy of the panel roams on its own, and nothing about it is stored.
 _Avoid_: wandering, walking (alone), idle animation
 
+**Visit**:
+A trip to a thing in the yard and what the Buddy does there: it drinks beside the water bowl, perches on the cat tree, scratches the scratching board or uses the litter box by itself, eats beside the food bowl when fed, and lies on the bed while asleep. Its Pose is drawn up onto the thing. Nothing about it is stored.
+_Avoid_: errand, activity, task
+
 **Yard**:
-The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave. It is furnished as a room behind the Buddy: a warm wall and a wooden floor that follow the theme, and up to nine things, one per spot, such as the window over the food and water bowls, the litter box, the cat tree, a scratching board and cardboard boxes.
+The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave. It is furnished as a room behind the Buddy: a warm wall and a wooden floor that follow the theme, and up to nine things, one per spot. The Buddy uses the first five: the window over the food and water bowls, the litter box, the cat tree, the bed and the scratching board. The rest, such as cardboard boxes, are for show.
 _Avoid_: lane, ground
 
 **Spot**:

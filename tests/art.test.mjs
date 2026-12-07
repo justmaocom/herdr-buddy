@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { render, TIMELINES } from "../scripts/art.mjs";
 import { deriveMood } from "../mods/herdr-buddy/lib/engine.js";
 import { createInitialState } from "../mods/herdr-buddy/lib/model.js";
-import { ACTIONS, GROOM_TICKS, LOW_NEED, POSE_GRID, ROAM_TICK_MS } from "../mods/herdr-buddy/lib/constants.js";
+import { ACTIONS, GROOM_TICKS, LOW_NEED, POSE_GRID, ROAM_TICK_MS, VISITS } from "../mods/herdr-buddy/lib/constants.js";
 
 const ASSETS = new URL("../mods/herdr-buddy/assets/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ASSETS));
@@ -151,18 +151,27 @@ test("every GIF colour is a fill of a still, its own when it has one, or the tra
   }
 });
 
-test("a run covers a spot in whole loops, and a groom is two loops", () => {
+test("a run covers a spot in whole loops, a groom is two loops, and a Visit in a Pose of its own is whole loops", () => {
   assert.equal(ROAM_TICK_MS % loopMs("walk-right"), 0, "walk-right");
   assert.equal(2 * loopMs("groom"), GROOM_TICKS * ROAM_TICK_MS, "groom");
+  const own = Object.entries(VISITS).filter(([, { pose }]) => !STILLS.includes(pose));
+  assert.deepEqual(own.map(([visit]) => visit), ["eat", "drink", "perch"]);
+  for (const [visit, { pose, ticks }] of own) assert.equal((ticks * ROAM_TICK_MS) % loopMs(pose), 0, visit);
 });
 
-test("walk-left is walk-right seen in a mirror", () => {
-  const right = gif("walk-right"), left = gif("walk-left"), { width } = right;
-  const color = ({ palette }, { pixels, transparent }, i) => (pixels[i] === transparent ? null : palette[pixels[i]]);
-  assert.deepEqual(left.frames.map((f) => f.delay), right.frames.map((f) => f.delay));
-  right.frames.forEach((frame, n) => {
-    const at = frame.pixels.findIndex((_, i) => color(right, frame, i) !== color(left, left.frames[n], i - (i % width) + width - 1 - (i % width)));
-    assert.equal(at, -1, `frame ${n} is not mirrored at pixel (${at % width}, ${Math.floor(at / width)})`);
-  });
-  assert.notDeepEqual(left.frames[0].pixels, right.frames[0].pixels, "the walk has a side");
+test("every Visit's Pose has its GIF", () => {
+  for (const [visit, { pose }] of Object.entries(VISITS)) assert.ok(POSES.includes(pose), `${visit}: no ${pose}.gif`);
+});
+
+test("walk-left is walk-right seen in a mirror, and drink is eat", () => {
+  for (const [a, b] of [["walk-right", "walk-left"], ["eat", "drink"]]) {
+    const right = gif(a), left = gif(b), { width } = right;
+    const color = ({ palette }, { pixels, transparent }, i) => (pixels[i] === transparent ? null : palette[pixels[i]]);
+    assert.deepEqual(left.frames.map((f) => f.delay), right.frames.map((f) => f.delay));
+    right.frames.forEach((frame, n) => {
+      const at = frame.pixels.findIndex((_, i) => color(right, frame, i) !== color(left, left.frames[n], i - (i % width) + width - 1 - (i % width)));
+      assert.equal(at, -1, `${b} frame ${n} is not mirrored at pixel (${at % width}, ${Math.floor(at / width)})`);
+    });
+    assert.notDeepEqual(left.frames[0].pixels, right.frames[0].pixels, `${a} has a side`);
+  }
 });

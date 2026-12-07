@@ -18,6 +18,17 @@ export const LONGEST_SIT = 3;
 export const GROOM_TICKS = 4;
 export const GROOM_CHANCE = 1 / 3;
 
+export const VISITS = deepFreeze({
+  sleep: { thing: "bed", spotOffset: 0, liftArtPx: 4, pose: "sleep", ticks: Infinity },
+  eat: { thing: "window-bowls", spotOffset: -1, liftArtPx: 0, pose: "eat", ticks: 4 },
+  drink: { thing: "window-bowls", spotOffset: 1, liftArtPx: 0, pose: "drink", ticks: 3 },
+  perch: { thing: "cat-tree", spotOffset: 0, liftArtPx: 18, pose: "perch", ticks: 6 },
+  scratch: { thing: "scratcher", spotOffset: 0, liftArtPx: 3, pose: "happy", ticks: 3 },
+  litter: { thing: "litter-box", spotOffset: 0, liftArtPx: 6, pose: "idle", ticks: 4 },
+});
+export const VISIT_CHANCE = 1 / 4;
+export const CARE_VISITS = deepFreeze({ feed: "eat", sleep: "sleep" });
+
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
 export const NEED_MAX = 100;

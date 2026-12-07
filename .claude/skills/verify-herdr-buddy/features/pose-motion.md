@@ -1,21 +1,24 @@
 # Pose motion
 
-The Pose is an animated drawing that loops through its frames while the Herdr window is the active window, and holds its frame while another window is active. In the strip, a Content or Busy Buddy also roams the yard. It runs to another spot at most 5 spots away, one Pose width per second, in the walk Pose that faces its way, then pauses on that spot. A pause is a 4 s groom one time in three, otherwise a sit of 1, 2 or 3 s in the idle Pose, and then the Buddy runs again. Any other Mood or an inactive window stops the Buddy on the nearest spot, in its Mood's Pose. The settings view hides the Buddy and stops it too. The Reduced motion setting shows a still of the Pose's first frame and stops roaming.
+The Pose is an animated drawing that loops through its frames while the Herdr window is the active window, and holds its frame while another window is active. In the strip, a Content or Busy Buddy also roams the yard. It runs to another spot at most 5 spots away, one Pose width per second, in the walk Pose that faces its way, then pauses on that spot. A pause is a 4 s groom one time in three, otherwise a sit of 1, 2 or 3 s in the idle Pose, and then the Buddy runs again. One run in four is instead a trip to a Visit: it drinks by the water bowl, lies on the cat tree's shelf, scratches the scratching board or sits in the litter box, drawn up onto the thing, then runs on. Fed, it runs to the food bowl and eats, and asleep it lies on its bed. Any other Mood or an inactive window stops the Buddy on the nearest spot, in its Mood's Pose, except that eating and the bed carry on in any Mood and the bed holds in an inactive window. The settings view hides the Buddy and stops it too. The Reduced motion setting shows a still of the Pose's first frame and stops roaming.
 
 ## Sub-features
 
 - `pose-anim` while the window is active, the Pose plays its frames.
 - `pose-hold` while another window is active, the Pose holds one frame and the Buddy stays on its spot.
-- `pose-asleep` while the Buddy is asleep, the sleep Pose plays on one spot, and the Buddy does not roam.
+- `pose-asleep` while the Buddy is asleep, the sleep Pose plays on the bed, drawn 4 art pixels up, and the Buddy does not roam.
 - `roam-run` a Content or Busy Buddy runs 1 to 5 spots at one Pose width per second, in the walk Pose for its direction, then sits for 1 to 3 s or grooms for 4 s on the spot it reached, and runs again.
 - `roam-walk` the walk Pose plays its frames while it slides.
+- `roam-visit` now and then a run goes to the water bowl, the cat tree, the scratching board or the litter box, and the Buddy shows that Visit's Pose there, drawn up onto the thing, for 3, 6, 3 or 4 s.
+- `visit-eat` after an accepted Feed, the Buddy runs to the food bowl and eats there for 4 s.
 - `pose-reduced` with Reduced motion on, the still shows, nothing moves, and the Buddy does not roam.
 
 ## How to get to it (user POV)
 
 - Bring the Herdr window to the front and look at the strip. The Buddy moves through its Pose. While it is Content or Busy, it runs along the yard and stops to sit or groom.
 - Click another app's window. The Buddy holds still where it stands.
-- Click Sleep. The sleep Pose plays where the Buddy lies down. Click Wake to wake it.
+- Click Feed. The Buddy runs to the food bowl, left of the window, and eats.
+- Click Sleep. The Buddy runs to its bed and the sleep Pose plays on it. Click Wake to wake it. It sits on the bed's spot.
 - Click ⚙, click the button next to `Reduced motion` so it reads `On`, then click `Done`. The cat stands still. Set it back the same way.
 
 ## Driving it with herdr-app
@@ -47,11 +50,13 @@ Steps:
 - **Set height.** Run `herdr-app do layout.resize --id "$ID" --px 160`, so the crops below match the strip. The numbers below are for its 128 px Pose, 4 px per art pixel, and the art-pixel table in the Drive section of [`../SKILL.md`](../SKILL.md).
 - **Animation.** With Herdr in front, run `burst anim 30 230 160 && show anim`. Among shots with the same `pose.left`, `frame` takes more than one value. Read two crops with different `frame` values: the Buddy's drawing differs, not only its place. Measured with Herdr 0.1.18 on a 1× display at zoom 1, in runs on 2026-12-03 and 2026-12-04: with the window active, the `frame` hash changed from shot to shot.
 - **Hold.** Wait a second after the person brings another app to the front: a Buddy stopped mid-run glides to its spot for 200 ms. Then run `burst hold 20 230 160 && show hold`. Every `frame` is equal. Measured on 2026-12-04: in an inactive window, six shots in a row gave the same `frame`. Every `pose` is equal too. Measured on 2026-12-04: 11 shots over 8 s gave one `frame` and one `pose`.
-- **Asleep.** Only when the stored key already has `sleeping: true` (see [Persistence](./persistence.md)): putting the Buddy to sleep needs a click. Otherwise report `pose-asleep` as not verified with the reason "no click driver (no Accessibility grant)". With Herdr in front, run `burst asleep 30 230 160 && show asleep`. Every `pose.left` is equal, at `20 + 128 × n` for spot `n`. `pose.width` is 124, `pose.height` is between 100 and 120, and `frame` takes more than one value. The box was measured once (see the Drive section of [`../SKILL.md`](../SKILL.md)). The burst is not yet measured.
+- **Asleep.** Only when the stored key already has `sleeping: true` (see [Persistence](./persistence.md)): putting the Buddy to sleep needs a click. Otherwise report `pose-asleep` as not verified with the reason "no click driver (no Accessibility grant)". With Herdr in front, run `burst asleep 30 230 160 && show asleep`. Every `pose.left` is equal, at `20 + 128 × n` for the bed's spot `n`, and the crop shows the Buddy lying on the bed. `pose.width` is 124, `pose.height` is between 100 and 120, `pose.top` is between 8 and 28 (the sleep Pose 4 art pixels up), and `frame` takes more than one value. The same holds with another app in front, except that `frame` holds. The box on spot 0 was measured once, before the bed (see the Drive section of [`../SKILL.md`](../SKILL.md)). The burst on the bed is not yet measured.
+- **Feed.** It needs a click. Without the person, report `visit-eat` as not verified with the reason "no click driver (no Accessibility grant)". `tests/main.test.mjs` covers it against a fake host. If the person clicks Feed with Herdr in front, `burst feed 40 230 160 && show feed` shows a run that ends on the spot left of the window over the bowls, then for 4 s the eat Pose there: `pose.width` 124, `pose.top` 52 to 56 and `pose.height` 88 to 92. Not yet measured.
 - **Run.** With Herdr in front and a Content or Busy Buddy, run `key > "$RUN/roam-key.json"`, then `burst roam 90 230 160 && show roam`. The 90 shots span about 21 s, more than the longest pause and run back to back (4 s and 5 s). The code predicts the list below. Measured on 2026-12-04, in a 172 px strip, over one 18 s burst: the Pose moved 358 px in 2.79 s in even steps (spec §11), stood on `pose.left` 276, 404 and 532 with `pose.width` 124, ran with `pose.width` 116, sat for 2 s twice and groomed for 4 s once. The last two items are not yet measured.
   - On a spot, `pose.width` is 124 and `pose.left` is `20 + 128 × n`. Idle and groom have the same box, so read the crops to tell a sit from a groom.
   - During a run, `pose.width` is 116 and `pose.left` changes by about 128 px for each 1000 ms of `ms`. It grows in `walk-right` and shrinks in `walk-left`. The crop shows the Buddy facing the way it moves.
   - A run lasts 1 to 5 s and ends on a spot 1 to 5 spots away. A sit lasts 1, 2 or 3 s and a groom 4 s, each within one shot gap. Then the next run starts.
+  - One new run in four is a trip instead, of any length, and ends on a Visit's spot: drink right of the window over the bowls, perch on the cat tree, scratch on the scratching board, litter in the litter box. There the crop shows the Visit's Pose drawn up onto its thing, for 3, 6, 3 or 4 s, and `pose.top` is 52 to 56, 4 to 8, 8 to 20 or 4 to 8 (see the lift rule in [`../SKILL.md`](../SKILL.md)). A burst may hold no trip. Not yet measured.
   - The Pose stays in the yard, left of the Buddy's name.
   - `key | cmp - "$RUN/roam-key.json"` matches afterward, unless a minute tick wrote in between: roaming writes nothing.
 - **Walk.** Read the run shots of the Run step: the ones where `pose.width` is 116 and `pose.left` moves. Within one run, `frame` takes more than one value. `pose.height` also takes more than one value between 88 and 104 (22 to 26 art pixels): the walk frames differ in height, and a change of place alone cannot change it. Read two run crops with different `frame` values: the legs differ. Measured on 2026-12-04 (spec §11): shots 0.2 s apart showed six different pictures of the running Buddy while it moved, in an order that repeated every 1.0 s. The heights come from the art and are not yet measured.
@@ -64,7 +69,7 @@ Steps:
 - `frame` hashes every pixel inside `pose`, the Badge's corner included. A Pose drawn between whole pixels while it slides may change the hash with no new frame. Back a change with `pose.height` or the crops.
 - Runs and pauses last whole seconds. Read `ms`, not the shot index: a shot that takes longer than the gap delays the next one.
 - Each run picks its spot at random, and each copy of the panel roams on its own. A burst cannot predict where the Buddy goes, only check each run and pause against the rules above.
-- A hot reload puts the Buddy back on spot 0. Its place in the yard is not stored.
+- A hot reload puts an awake Buddy back on spot 0 and a sleeping one on its bed. Its place in the yard is not stored.
 - A burst keeps one full window shot per shot in `$TMPSHOT` until Cleanup.
 - A burst samples the motion. It cannot judge smoothness, which needs a person watching.
 - Nothing here is measured on a 2× display. There `pose` stays in logical px, and one art pixel of a 128 px Pose covers 8 physical px.

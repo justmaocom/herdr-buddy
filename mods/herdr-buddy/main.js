@@ -1,10 +1,10 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
+import { CARE_VISITS, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
-import { ROAM_START, settleRoam, stepRoam } from "./lib/roam.js";
+import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -106,21 +106,6 @@ const bar = (t, key, value, wide) =>
         ),
     );
 
-// The room behind the Buddy, one thing per spot, each at its share of the way along the yard, most wanted first:
-// the window over the bowls mid-yard, the litter box at the left, the cat tree at the right, then the rest between.
-const ROOM = [
-  ["window-bowls", 1 / 2], ["litter-box", 0], ["cat-tree", 1], ["scratcher", 1 / 4], ["boxes", 3 / 4],
-  ["plant", 1 / 8], ["bed", 3 / 8], ["lamp", 5 / 8], ["bookcase", 7 / 8],
-];
-// Spot 0 stays free when it can: the Buddy sits there after a reload and would hide what stands there.
-// A short yard leaves out the later of two things that land on one spot.
-const furnish = (cells) => {
-  const first = cells > 2 ? 1 : 0;
-  return ROOM.map(([name, share]) => [name, first + Math.round(share * (cells - first))]).filter(
-    ([, spot], i, all) => all.findIndex(([, s]) => s === spot) === i,
-  );
-};
-
 // The room's wall and floor are the theme's surface tinted warm, so they follow a light or a dark theme.
 const WARM = "#f0b27a";
 const WOOD = "#b0703c";
@@ -167,14 +152,24 @@ export default class Buddy extends View {
       const next = tick(load(now), now);
       if (next) save(next);
     });
-    cx.timer.every(ROAM_TICK_MS, (cx) => {
+    this.startRoamTick(cx);
+  }
+
+  startRoamTick(cx) {
+    this.roamTick?.cancel();
+    this.roamTick = cx.timer.every(ROAM_TICK_MS, (cx) => {
       if (!this.roams) return;
       const next = stepRoam(this.roam, this.cells, Math.random);
       if (next === this.roam) return;
-      this.roam = next;
-      this.roamSince = Date.now();
+      this.steer(next);
       cx.notify();
     });
+  }
+
+  steer(roam) {
+    if (roam === this.roam) return;
+    this.roam = roam;
+    this.roamSince = Date.now();
   }
 
   act(action) {
@@ -186,7 +181,14 @@ export default class Buddy extends View {
 
   press(action, cx) {
     this.messageTask?.cancel();
-    this.message = messageFor(this.act(action));
+    const result = this.act(action);
+    const visit = result.accepted && CARE_VISITS[action];
+    if (visit) {
+      this.steer(sendRoam(this.roam, visit, Date.now() - this.roamSince, this.cells));
+      // The trip starts between two ticks, so its ticks count from now and its Visit starts as its run's tween ends.
+      this.startRoamTick(cx);
+    }
+    this.message = messageFor(result);
     this.messageTask = this.message
       ? cx.timer.after(MESSAGE_MS, (cx) => {
           this.message = null;
@@ -260,11 +262,16 @@ export default class Buddy extends View {
     // With Agent sync off, agents are ignored entirely: spaces() is never read. Settings shows no Agent status.
     const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
     const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
-    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it roams only on the panel.
-    // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
-    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && (look.mood === "content" || look.mood === "busy");
-    // Whatever stopped it, or a yard that shrank under it, the Buddy sits at the spot nearest where it is drawn.
-    if (!this.roams || this.roam.at > this.cells) this.roam = settleRoam(this.roam, now - this.roamSince, this.cells);
+    const next = guideRoam(this.roam, {
+      cells: this.cells,
+      ms: now - this.roamSince,
+      asleep: shown.buddy.sleeping,
+      canMove: !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active,
+      // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
+      moodRoams: look.mood === "content" || look.mood === "busy",
+    });
+    this.roams = next.roams;
+    this.steer(next.roam);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
     return v_flex()
       .id("root")
@@ -308,15 +315,15 @@ export default class Buddy extends View {
     const level = levelOf(buddy.xp);
     const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
-    const { kind, at, from } = this.roam;
-    // Render settles a Buddy that may not roam, so only a roaming one runs or grooms.
-    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : pose;
+    const { kind, at, from, visit } = this.roam;
+    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
+    const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     const figure = div()
       .id("pose")
       .cursor_pointer()
       .on_click((_e, cx) => this.press("pet", cx))
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
-      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side))
+      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
         el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-Math.min(BADGE_OUT, (this.size.width - side) / 2)).text_color(t.accent)),
       );

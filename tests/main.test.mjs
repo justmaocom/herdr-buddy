@@ -132,7 +132,11 @@ const makeCx = (timers = [], tasks = []) => {
     notified: 0,
     notify: () => cx.notified++,
     timer: {
-      every: (ms, fn) => timers.push({ ms, fn }),
+      every: (ms, fn) => {
+        const task = { ms, fn, since: Date.now(), cancelled: false, cancel: () => (task.cancelled = true) };
+        timers.push(task);
+        return task;
+      },
       after: (ms, fn) => {
         const task = { ms, fn, cancelled: false, cancel: () => (task.cancelled = true) };
         tasks.push(task);
@@ -142,6 +146,8 @@ const makeCx = (timers = [], tasks = []) => {
   };
   return cx;
 };
+
+const live = (timers) => timers.filter((x) => !x.cancelled);
 
 const nodes = (x) => (typeof x === "object" ? [x, ...x.kids.flatMap(nodes)] : []);
 const texts = (x) => (typeof x === "object" ? x.kids.flatMap(texts) : x === "" ? [] : [String(x)]);
@@ -187,10 +193,10 @@ function open(size, yardWidth) {
     tasks,
     cx,
     yard,
-    // Fires the timers that run every `ms`, with one fresh cx, and returns that cx.
+    // Fires the live timers that run every `ms`, with one fresh cx, and returns that cx.
     tick: (ms = MIN) => {
       const at = makeCx();
-      timers.filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
+      live(timers).filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
       return at;
     },
     render: () => view.render(cx),
@@ -254,7 +260,7 @@ test("while checking, init writes nothing and starts no timer", () => {
 
 test("init starts the minute tick and the 1 s roam tick, and runs no command", () => {
   const { timers } = open();
-  assert.deepEqual(timers.map((x) => x.ms), [MIN, 1000]);
+  assert.deepEqual(live(timers).map((x) => x.ms), [MIN, 1000]);
   assert.deepEqual(host.runs, []);
 });
 
@@ -352,6 +358,7 @@ const TALL = { width: 240, height: 600 };
 // The strip's Pose is 128 px before any size report; a yard six Poses wide has spots 0 to 5.
 const SIDE = 128;
 const YARD = 6 * SIDE;
+const BEDLESS_YARD = 4 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
   "Fullness", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
@@ -380,16 +387,17 @@ test("in a tall panel, a fresh Buddy shows the column top to bottom under its ti
 const room = (tree) =>
   byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left") / SIDE]);
 
-test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, more between as the yard widens, all behind the Buddy", () => {
+test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, all behind the Buddy", () => {
   for (const [yardWidth, things] of [
     [null, [["window-bowls", 0]]],
     [2 * SIDE, [["window-bowls", 1], ["litter-box", 0]]],
     [3 * SIDE, [["window-bowls", 1], ["litter-box", 0], ["cat-tree", 2]]],
     [4 * SIDE, [["window-bowls", 2], ["litter-box", 1], ["cat-tree", 3]]],
-    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["scratcher", 2], ["boxes", 4]]],
+    [5 * SIDE, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 4], ["bed", 2]]],
+    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["bed", 2], ["scratcher", 4]]],
     [13 * SIDE + 50, [
-      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["scratcher", 4], ["boxes", 9],
-      ["plant", 2], ["bed", 5], ["lamp", 8], ["bookcase", 11],
+      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["bed", 4], ["scratcher", 9],
+      ["boxes", 5], ["plant", 2], ["lamp", 8], ["bookcase", 11],
     ]],
   ]) {
     const tree = open(undefined, yardWidth).render();
@@ -484,7 +492,7 @@ test("only the Pose moves, by a left transition in the strip with Reduced motion
       for (const tree of trees) {
         assert.deepEqual(["loop", "frames", "spin", "spring"].flatMap((m) => calls(tree, m)), []);
       }
-      assert.deepEqual(p.timers.map(({ ms }) => ms), [MIN, 1000]);
+      assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
       assert.deepEqual(p.tasks.map(({ ms }) => ms), [2000]);
     }
   }
@@ -920,8 +928,9 @@ test("leaving settings while Reset is armed disarms it", () => {
   assert.equal(host.writes.length, 0);
 });
 
-// The given values in turn, then the last one forever.
 const script = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
+const TRIP = 0;
+const NO_TRIP = 0.5;
 const WALK = (way) => POSE(`walk-${way}`);
 // The same easing as RUN: the host makes the Buddy jump when a glide that cuts a run short changes it.
 const GLIDE = ["left", { duration: 200, easing: "linear" }];
@@ -933,9 +942,33 @@ const spot = (tree) => {
   return { pose: poseImage(tree).arg, at: left === undefined ? null : left / SIDE };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
+const lift = (tree) => {
+  const image = poseImage(tree);
+  const top = arg(image, "top");
+  if (top === undefined) return 0;
+  assert.ok(image.calls.some(([m]) => m === "relative"));
+  return -top / (SIDE / 32);
+};
+const see = (tree) => ({ ...spot(tree), lift: lift(tree), glide: glide(tree) });
+const watch = (t, p, seconds, from = 0) => {
+  const stretches = [];
+  for (let i = 1; i <= seconds; i++) {
+    t.mock.timers.setTime(T0 + from + i * 1000);
+    if (p.tick(1000).notified) stretches.push({ ...see(p.render()), ticks: 0 });
+    if (stretches.length) stretches.at(-1).ticks += 1;
+  }
+  return stretches;
+};
+// What a person sees `ms` after T0, once the host fires each live 1 s tick due then: a whole number of seconds after it started.
+const seeAt = (t, p, ms) => {
+  t.mock.timers.setTime(T0 + ms);
+  const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
+  due.forEach(({ fn }) => fn(makeCx()));
+  return see(p.render());
+};
 
 test("in the strip, a Content Buddy runs along the yard facing its way, then grooms or sits where it arrives", (t) => {
-  t.mock.method(Math, "random", script(0.5, 0.2, 0, 0.5, 0.9));
+  t.mock.method(Math, "random", script(NO_TRIP, 0.5, 0.2, NO_TRIP, 0, 0.5, 0.9));
   const p = open(undefined, YARD);
   host.writes = [];
   const look = () => {
@@ -968,7 +1001,7 @@ test("in the strip, a Content Buddy runs along the yard facing its way, then gro
 });
 
 test("a Busy Buddy roams like a Content one, under its Badge, and a run carries on when the agents go idle", (t) => {
-  t.mock.method(Math, "random", script(0.5, 0.2));
+  t.mock.method(Math, "random", script(NO_TRIP, 0.5));
   host.spaces = [space("working")];
   const p = open(undefined, YARD);
   t.mock.timers.setTime(T0 + 1000);
@@ -984,7 +1017,7 @@ test("a Busy Buddy roams like a Content one, under its Badge, and a run carries 
 });
 
 test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts there, and roams on from there after", (t) => {
-  t.mock.method(Math, "random", script(0.999999, 0));
+  t.mock.method(Math, "random", script(NO_TRIP, 0.999999, 0.5, 0));
   const p = open(undefined, YARD);
   t.mock.timers.setTime(T0 + 1000);
   p.tick(1000);
@@ -1013,7 +1046,6 @@ test("whatever stops a run, the Buddy stops at the nearest spot in its Mood's Po
   t.mock.method(Math, "random", () => randoms.shift());
   for (const [cause, stop, pose, resume] of [
     ["the window loses focus", () => (host.active = false), POSE("idle"), () => (host.active = true)],
-    ["it is put to sleep", (p) => p.click("sleep"), POSE("sleep"), (p) => p.click("wake")],
     ["a Need drops", () => (host.store[KEY] = stored({ fullness: 10 })), POSE("sad"), () => (host.store[KEY] = stored())],
     ["an agent needs them", () => (host.spaces = [space("blocked")]), POSE("idle"), () => (host.spaces = [])],
     ["Reduced motion goes on", () => (host.store[KEY] = stored({}, { reducedMotion: true })), STILL("idle"), () => (host.store[KEY] = stored())],
@@ -1021,7 +1053,7 @@ test("whatever stops a run, the Buddy stops at the nearest spot in its Mood's Po
     ["settings open", (p) => p.click("settings"), null, (p) => p.click("settings")],
   ]) {
     reset();
-    randoms = [0.999999, 0];
+    randoms = [NO_TRIP, 0.999999, 0.5, 0];
     t.mock.timers.setTime(T0);
     const p = open(undefined, YARD);
     t.mock.timers.setTime(T0 + 1000);
@@ -1047,7 +1079,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     ["an inactive window", POSE("idle"), () => (host.active = false)],
     ["no yard size yet", POSE("idle"), undefined, undefined, null],
     ["a yard with no room", POSE("idle"), undefined, undefined, 2 * SIDE - 1],
-    ["Asleep", POSE("sleep"), () => (host.store[KEY] = stored({ sleeping: true }))],
+    ["Asleep", POSE("sleep"), () => (host.store[KEY] = stored({ sleeping: true })), undefined, BEDLESS_YARD],
     ["Reacting", POSE("happy"), (p) => p.click("pet")],
     ["Hungry", POSE("sad"), () => (host.store[KEY] = stored({ fullness: 10 }))],
     ["Tired", POSE("sad"), () => (host.store[KEY] = stored({ energy: 10 }))],
@@ -1089,4 +1121,226 @@ test("the Buddy runs only over whole Pose widths of the yard, measured in logica
   t.mock.timers.setTime(T0 + 3000);
   p.yard(300);
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 1 });
+});
+
+test("now and then it runs by itself to a Visit, shows that Visit's Pose drawn up onto the thing for its ticks under a Badge that stays put, then roams on", (t) => {
+  let randoms = [];
+  t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
+  for (const [visit, pick, at, pose, up, ticks] of [
+    ["drink", 0, 4, POSE("drink"), 0, 3],
+    ["perch", 0.25, 5, POSE("perch"), 18, 6],
+    ["scratch", 0.5, 4, POSE("happy"), 3, 3],
+    ["litter", 0.75, 1, POSE("idle"), 6, 4],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    randoms = [TRIP, pick, NO_TRIP, 0];
+    host.spaces = [space("working")];
+    const p = open(undefined, YARD);
+    host.writes = [];
+    // The Visit keeps the glide: the host jumps an element whose transition first comes with its new target, so the run back needs one already there.
+    assert.deepEqual(watch(t, p, at + 1), [
+      { pose: WALK("right"), at, lift: 0, glide: RUN(at), ticks: at },
+      { pose, at, lift: up, glide: GLIDE, ticks: 1 },
+    ], visit);
+    const badge = nodes(byId(p.render(), "pose")).find((n) => n.kind === "svg");
+    assert.deepEqual([badge.arg, arg(badge, "top")], [BADGE("working"), 0], visit);
+    assert.deepEqual(watch(t, p, ticks, (at + 1) * 1000), [{ pose: WALK("left"), at: 0, lift: 0, glide: RUN(at), ticks: 1 }], visit);
+    assert.equal(host.writes.length, 0, visit);
+  }
+});
+
+test("Feed sends the Buddy to the food bowl's spot, left of the bowls, where it eats for 4 s in any Mood, with the Reaction's Badge and message", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  host.store[KEY] = stored({ happiness: 10 });
+  const p = open(undefined, YARD);
+  host.writes = [];
+  assert.deepEqual(see(p.render()), { pose: POSE("sad"), at: 0, lift: 0, glide: GLIDE });
+  p.click("feed");
+  assert.deepEqual(host.writes, [KEY]);
+  assert.equal(host.store[KEY].buddy.fullness, 100, "fed at once, not at the bowl");
+  const tree = p.render();
+  assert.deepEqual(see(tree), { pose: WALK("right"), at: 2, lift: 0, glide: RUN(2) });
+  assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", "Mochi is eating"]);
+  assert.equal(stage(tree).badge, BADGE("feed"));
+  p.tasks[0].fn(makeCx());
+  assert.deepEqual(watch(t, p, 10), [
+    { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE, ticks: 4 },
+    { pose: POSE("sad"), at: 2, lift: 0, glide: GLIDE, ticks: 5 },
+  ]);
+  assert.deepEqual(host.writes, [KEY]);
+});
+
+test("where it cannot go, Feed's Reaction plays where the Buddy is: a tall panel, Reduced motion, an inactive window, or no spot left of the bowls", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [why, pose, at, setup, yardWidth = YARD] of [
+    ["a tall panel", POSE("happy"), null, (p) => arg(byId(p.render(), "root"), "on_size_change")(TALL, makeCx())],
+    ["Reduced motion", STILL("happy"), 0, () => (host.store[KEY] = stored({}, { reducedMotion: true }))],
+    ["an inactive window", POSE("happy"), 0, () => (host.active = false)],
+    ["a yard of one spot, the bowls' own", POSE("happy"), 0, () => {}, SIDE],
+  ]) {
+    reset();
+    const p = open(undefined, yardWidth);
+    setup(p);
+    p.render();
+    host.writes = [];
+    p.click("feed");
+    assert.equal(host.store[KEY].buddy.fullness, 100, why);
+    const tree = p.render();
+    assert.deepEqual(spot(tree), { pose, at }, why);
+    assert.equal(stage(tree).badge, BADGE("feed"), why);
+    for (let i = 1; i <= 5; i++) {
+      t.mock.timers.setTime(T0 + i * 1000);
+      assert.equal(p.tick(1000).notified, 0, why);
+    }
+  }
+});
+
+test("Sleep sends the Buddy to its bed, where it lies drawn up onto it until Wake; woken, it sits there and roams on", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const p = open(undefined, YARD);
+  host.writes = [];
+  p.click("sleep");
+  const tree = p.render();
+  assert.deepEqual(see(tree), { pose: WALK("right"), at: 2, lift: 0, glide: RUN(2) });
+  assert.deepEqual([stage(tree).lines, stage(tree).badge], [["Mochi", "Asleep", "Lv 1 · 0 XP"], BADGE("sleep")]);
+  assert.deepEqual(watch(t, p, 12), [{ pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE, ticks: 11 }]);
+  p.click("wake");
+  assert.deepEqual(see(p.render()), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE });
+  assert.deepEqual(watch(t, p, 1, 12_000), [{ pose: WALK("right"), at: 3, lift: 0, glide: RUN(1), ticks: 1 }]);
+  assert.deepEqual(host.writes, [KEY, KEY]);
+});
+
+test("with no bed in the yard, Sleep stops a running Buddy at the nearest spot, and it sleeps there", (t) => {
+  t.mock.method(Math, "random", () => 0.999999);
+  const p = open(undefined, BEDLESS_YARD);
+  t.mock.timers.setTime(T0 + 1000);
+  p.tick(1000);
+  assert.deepEqual(spot(p.render()), { pose: WALK("right"), at: 3 });
+  t.mock.timers.setTime(T0 + 2600);
+  p.click("sleep");
+  assert.deepEqual(see(p.render()), { pose: POSE("sleep"), at: 2, lift: 0, glide: GLIDE });
+  assert.deepEqual(watch(t, p, 5, 2600), []);
+  p.click("wake");
+  assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
+});
+
+// From spot 0 it runs to spot 3 and sits there from the 4th tick, one spot right of both the bed and the spot left of the bowls.
+const sitOneSpotAway = (t) => {
+  t.mock.timers.setTime(T0);
+  const p = open(undefined, YARD);
+  watch(t, p, 4);
+  assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 3 });
+  return p;
+};
+
+test("Feed or Sleep pressed between two ticks starts the trip's ticks at the press, so the Visit's Pose shows when the Buddy arrives, not at the old tick", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [action, pose, up] of [["feed", POSE("eat"), 0], ["sleep", POSE("sleep"), 4]]) {
+    reset();
+    const p = sitOneSpotAway(t);
+    t.mock.timers.setTime(T0 + 4900);
+    p.click(action);
+    const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
+    assert.deepEqual(see(p.render()), walking, action);
+    assert.deepEqual(seeAt(t, p, 5000), walking, `${action}, at the old tick`);
+    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, action);
+    assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000], action);
+  }
+});
+
+test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip under way still arrives a whole second after it began", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [trip, press, pose, up] of [
+    ["feed", "pet", POSE("eat"), 0],
+    ["feed", "feed", POSE("eat"), 0],
+    ["sleep", "clean", POSE("sleep"), 4],
+  ]) {
+    reset();
+    const p = sitOneSpotAway(t);
+    t.mock.timers.setTime(T0 + 4900);
+    p.click(trip);
+    t.mock.timers.setTime(T0 + 5400);
+    p.click(press);
+    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, `${press} on the way`);
+  }
+});
+
+test("after a reload a sleeping Buddy goes onto its bed as soon as the yard is measured, with no run, whatever the panel's state", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [why, pose, active, reducedMotion] of [
+    ["active", POSE("sleep"), true, false],
+    ["in an inactive window", POSE("sleep"), false, false],
+    ["with Reduced motion on", STILL("sleep"), true, true],
+  ]) {
+    reset();
+    host.active = active;
+    host.store[KEY] = stored({ sleeping: true }, { reducedMotion });
+    const p = open();
+    host.writes = [];
+    assert.deepEqual(spot(p.render()), { pose, at: 0 }, why);
+    p.yard(YARD);
+    assert.deepEqual(see(p.render()), { pose, at: 2, lift: 4, glide: reducedMotion ? null : GLIDE }, why);
+    assert.deepEqual(watch(t, p, 10), [], why);
+    assert.equal(host.writes.length, 0, why);
+  }
+});
+
+test("on the bed's spot with Reduced motion on, a Buddy put to sleep lies on the bed at once, whichever copy took the Sleep", (t) => {
+  let randoms = [];
+  t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
+  for (const [where, sleep] of [
+    ["pressed here", (p) => p.click("sleep")],
+    ["pressed in another copy", () => (host.store[KEY] = stored({ sleeping: true }, { reducedMotion: true }))],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    // From spot 0 it runs to the bed's spot, 2, and sits there from the 3rd tick.
+    randoms = [NO_TRIP, 0.3];
+    const p = open(undefined, YARD);
+    watch(t, p, 3);
+    assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 }, where);
+    host.store[KEY] = stored({}, { reducedMotion: true });
+    sleep(p);
+    assert.deepEqual(see(p.render()), { pose: STILL("sleep"), at: 2, lift: 4, glide: null }, where);
+    assert.deepEqual(watch(t, p, 5, 3000), [], where);
+  }
+});
+
+test("lying on its bed, the Buddy stays there while the window is inactive, settings is open or Reduced motion is on", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const ON_BED = { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE };
+  for (const [cause, stop, seen, resume] of [
+    ["the window loses focus", () => (host.active = false), ON_BED, () => (host.active = true)],
+    ["settings open", (p) => p.click("settings"), null, (p) => p.click("settings")],
+    ["Reduced motion goes on", () => (host.store[KEY] = stored({ sleeping: true }, { reducedMotion: true })), { ...ON_BED, pose: STILL("sleep"), glide: null }, () => (host.store[KEY] = stored({ sleeping: true }))],
+  ]) {
+    reset();
+    host.store[KEY] = stored({ sleeping: true });
+    const p = open(undefined, YARD);
+    stop(p);
+    const tree = p.render();
+    if (seen) assert.deepEqual(see(tree), seen, cause);
+    assert.deepEqual(watch(t, p, 5), [], cause);
+    resume(p);
+    assert.deepEqual(see(p.render()), ON_BED, cause);
+  }
+});
+
+test("a Visit whose thing no longer stands there after a resize ends as a sit inside the yard", (t) => {
+  let randoms = [TRIP, 0.25];
+  t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
+  const p = open(undefined, YARD);
+  watch(t, p, 6);
+  assert.deepEqual(see(p.render()), { pose: POSE("perch"), at: 5, lift: 18, glide: GLIDE });
+  p.yard(8 * SIDE);
+  assert.deepEqual(see(p.render()), { pose: POSE("idle"), at: 5, lift: 0, glide: GLIDE });
+  reset();
+  host.store[KEY] = stored({ sleeping: true });
+  host.active = false;
+  const q = open(undefined, YARD);
+  q.yard(8 * SIDE);
+  assert.deepEqual(see(q.render()), { pose: POSE("sleep"), at: 2, lift: 0, glide: GLIDE });
+  host.active = true;
+  assert.deepEqual(see(q.render()), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) });
 });

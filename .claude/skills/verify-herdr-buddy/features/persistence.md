@@ -41,5 +41,5 @@ Preconditions:
 - A malformed value cannot be set from outside: no command sets a shared key, and editing `shared.json` under a running app is lost. `tests/main.test.mjs` covers it.
 - `herdr-app check` runs on an empty shared state in memory and never touches `shared.json`. An unchanged file therefore does not show that a check writes nothing; only `tests/main.test.mjs` does.
 - A tick between two reads moves `lastUpdatedAt` and the Needs. That is not a reset, which shows Mochi, XP 0 and `lastUpdatedAt` near now.
-- The Buddy's place in the yard is not stored, and roaming writes nothing. A reload puts the Buddy back on spot 0, which is not a lost state.
+- The Buddy's place in the yard is not stored, and roaming writes nothing. A reload puts an awake Buddy back on spot 0 and a sleeping one on its bed, which is not a lost state.
 - This is the person's real Buddy. Read it; never write or reset it.
