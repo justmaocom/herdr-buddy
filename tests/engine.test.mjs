@@ -64,7 +64,6 @@ test("a tick with no rounded change writes nothing, and the partial minute carri
 
 test("repeated minute ticks with no rounded change never write", () => {
   const stored = stateWith();
-  // Hydration, the fastest Need, shows 79 first: 80 − 10/20 = 79.5 still rounds to 80, and 80 − 11/20 = 79.45 does not.
   for (let m = 1; m <= 10; m++) assert.equal(tick(stored, NOW + m * MIN), null, `minute ${m}`);
   assert.equal(Math.round(tick(stored, NOW + 11 * MIN).buddy.hydration), 79);
 });
@@ -128,7 +127,6 @@ test("advancing twice to the same now equals advancing once", () => {
   }
 });
 
-// Awake from cleanliness 25, the litter box turns dirty after (25 − 20) × 24 = 120 min.
 test("a dirty litter box drags happiness by 1/45 a minute more, the same however time is cut up", () => {
   const whole = (buddy, minutes) => advanceTime(stateWith(buddy), NOW + minutes * MIN);
   const split = (buddy, a, b) => advanceTime(deepFreeze(advanceTime(stateWith(buddy), NOW + a * MIN)), NOW + (a + b) * MIN);

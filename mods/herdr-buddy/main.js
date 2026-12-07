@@ -100,7 +100,6 @@ const track = (t, key, value) =>
         .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
     );
 
-// Five stacked bars are taller than the strip's 128 px of content, so there each bar is one line.
 const bar = (t, key, value, wide) =>
   wide
     ? h_flex()
@@ -162,10 +161,10 @@ export default class Buddy extends View {
       const next = tick(load(now), now);
       if (next) save(next);
     });
-    this.startRoamTick(cx);
+    this.restartRoamTick(cx);
   }
 
-  startRoamTick(cx) {
+  restartRoamTick(cx) {
     this.roamTick?.cancel();
     this.roamTick = cx.timer.every(ROAM_TICK_MS, (cx) => {
       if (!this.roams) return;
@@ -195,8 +194,7 @@ export default class Buddy extends View {
     const visit = result.accepted && CARE_VISITS[action];
     if (visit) {
       this.steer(sendRoam(this.roam, visit, Date.now() - this.roamSince, this.cells));
-      // The trip starts between two ticks, so its ticks count from now and its Visit starts as its run's tween ends.
-      this.startRoamTick(cx);
+      this.restartRoamTick(cx);
     }
     this.message = messageFor(result);
     this.messageTask = this.message
@@ -328,7 +326,6 @@ export default class Buddy extends View {
     const { kind, at, from, visit } = this.roam;
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
     const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
-    // From the Need, not the Mood, so the box looks dirty while the Buddy sleeps or is Hungry too.
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")

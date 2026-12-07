@@ -4,7 +4,6 @@ import { levelOf } from "./model.js";
 export const NEEDS = ["fullness", "hydration", "happiness", "energy", "cleanliness"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
 
-// Split where cleanliness reaches LOW_NEED, so the drag is the same however the elapsed time is cut up.
 const dirtyMinutes = (cleanliness, rate, minutes) => {
   if (cleanliness <= LOW_NEED) return minutes;
   if (rate >= 0) return 0;
@@ -79,7 +78,6 @@ export function deriveMood(state, reaction, agentStatus) {
   if (buddy.fullness <= LOW_NEED) return { mood: "hungry", pose: "sad", badge: "fullness" };
   if (buddy.hydration <= LOW_NEED) return { mood: "thirsty", pose: "sad", badge: "hydration" };
   if (buddy.energy <= LOW_NEED) return { mood: "tired", pose: "sad", badge: "energy" };
-  // Above Sad: the dirty box drags happiness down, and Clean fixes the cause.
   if (buddy.cleanliness <= LOW_NEED) return { mood: "dirty", pose: "sad", badge: "cleanliness" };
   if (buddy.happiness <= LOW_NEED) return { mood: "sad", pose: "sad", badge: "happiness" };
   if (sync && agentStatus === "blocked") return { mood: "curious", pose: "idle", badge: "blocked" };

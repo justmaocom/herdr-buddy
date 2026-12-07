@@ -193,7 +193,6 @@ function open(size, yardWidth) {
     tasks,
     cx,
     yard,
-    // Fires the live timers that run every `ms`, with one fresh cx, and returns that cx.
     tick: (ms = MIN) => {
       const at = makeCx();
       live(timers).filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
@@ -991,7 +990,6 @@ const watch = (t, p, seconds, from = 0) => {
   }
   return stretches;
 };
-// What a person sees `ms` after T0, once the host fires each live 1 s tick due then: a whole number of seconds after it started.
 const seeAt = (t, p, ms) => {
   t.mock.timers.setTime(T0 + ms);
   const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
@@ -1202,7 +1200,6 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
     assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", message], action);
     assert.equal(stage(tree).badge, BADGE(action), action);
     p.tasks[0].fn(makeCx());
-    // The run takes a tick per spot, and its last tick starts the Visit.
     assert.deepEqual(watch(t, p, at + ticks + 1), [
       { pose, at, lift: 0, glide: GLIDE, ticks },
       { pose: POSE("sad"), at, lift: 0, glide: GLIDE, ticks: 2 },
@@ -1268,7 +1265,6 @@ test("with no bed in the yard, Sleep stops a running Buddy at the nearest spot, 
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
 });
 
-// From spot 0 it runs to spot 3 and sits there from the 4th tick, one spot right of both the bed and the spot left of the bowls.
 const sitOneSpotAway = (t) => {
   t.mock.timers.setTime(T0);
   const p = open(undefined, YARD);
@@ -1338,7 +1334,6 @@ test("on the bed's spot with Reduced motion on, a Buddy put to sleep lies on the
   ]) {
     reset();
     t.mock.timers.setTime(T0);
-    // From spot 0 it runs to the bed's spot, 2, and sits there from the 3rd tick.
     randoms = [NO_TRIP, 0.3];
     const p = open(undefined, YARD);
     watch(t, p, 3);
