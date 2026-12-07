@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
+import { CARE_VISITS, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
 import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
@@ -152,7 +152,12 @@ export default class Buddy extends View {
       const next = tick(load(now), now);
       if (next) save(next);
     });
-    cx.timer.every(ROAM_TICK_MS, (cx) => {
+    this.startRoamTick(cx);
+  }
+
+  startRoamTick(cx) {
+    this.roamTick?.cancel();
+    this.roamTick = cx.timer.every(ROAM_TICK_MS, (cx) => {
       if (!this.roams) return;
       const next = stepRoam(this.roam, this.cells, Math.random);
       if (next === this.roam) return;
@@ -177,7 +182,12 @@ export default class Buddy extends View {
   press(action, cx) {
     this.messageTask?.cancel();
     const result = this.act(action);
-    if (action === "feed" && result.accepted) this.steer(sendRoam(this.roam, "eat", Date.now() - this.roamSince, this.cells));
+    const visit = result.accepted && CARE_VISITS[action];
+    if (visit) {
+      this.steer(sendRoam(this.roam, visit, Date.now() - this.roamSince, this.cells));
+      // The trip starts between two ticks, so its ticks count from now and its Visit starts as its run's tween ends.
+      this.startRoamTick(cx);
+    }
     this.message = messageFor(result);
     this.messageTask = this.message
       ? cx.timer.after(MESSAGE_MS, (cx) => {

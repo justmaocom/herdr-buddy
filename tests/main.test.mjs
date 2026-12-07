@@ -132,7 +132,11 @@ const makeCx = (timers = [], tasks = []) => {
     notified: 0,
     notify: () => cx.notified++,
     timer: {
-      every: (ms, fn) => timers.push({ ms, fn }),
+      every: (ms, fn) => {
+        const task = { ms, fn, since: Date.now(), cancelled: false, cancel: () => (task.cancelled = true) };
+        timers.push(task);
+        return task;
+      },
       after: (ms, fn) => {
         const task = { ms, fn, cancelled: false, cancel: () => (task.cancelled = true) };
         tasks.push(task);
@@ -142,6 +146,8 @@ const makeCx = (timers = [], tasks = []) => {
   };
   return cx;
 };
+
+const live = (timers) => timers.filter((x) => !x.cancelled);
 
 const nodes = (x) => (typeof x === "object" ? [x, ...x.kids.flatMap(nodes)] : []);
 const texts = (x) => (typeof x === "object" ? x.kids.flatMap(texts) : x === "" ? [] : [String(x)]);
@@ -187,10 +193,10 @@ function open(size, yardWidth) {
     tasks,
     cx,
     yard,
-    // Fires the timers that run every `ms`, with one fresh cx, and returns that cx.
+    // Fires the live timers that run every `ms`, with one fresh cx, and returns that cx.
     tick: (ms = MIN) => {
       const at = makeCx();
-      timers.filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
+      live(timers).filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
       return at;
     },
     render: () => view.render(cx),
@@ -254,7 +260,7 @@ test("while checking, init writes nothing and starts no timer", () => {
 
 test("init starts the minute tick and the 1 s roam tick, and runs no command", () => {
   const { timers } = open();
-  assert.deepEqual(timers.map((x) => x.ms), [MIN, 1000]);
+  assert.deepEqual(live(timers).map((x) => x.ms), [MIN, 1000]);
   assert.deepEqual(host.runs, []);
 });
 
@@ -486,7 +492,7 @@ test("only the Pose moves, by a left transition in the strip with Reduced motion
       for (const tree of trees) {
         assert.deepEqual(["loop", "frames", "spin", "spring"].flatMap((m) => calls(tree, m)), []);
       }
-      assert.deepEqual(p.timers.map(({ ms }) => ms), [MIN, 1000]);
+      assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
       assert.deepEqual(p.tasks.map(({ ms }) => ms), [2000]);
     }
   }
@@ -953,6 +959,13 @@ const watch = (t, p, seconds, from = 0) => {
   }
   return stretches;
 };
+// What a person sees `ms` after T0, once the host fires each live 1 s tick due then: a whole number of seconds after it started.
+const seeAt = (t, p, ms) => {
+  t.mock.timers.setTime(T0 + ms);
+  const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
+  due.forEach(({ fn }) => fn(makeCx()));
+  return see(p.render());
+};
 
 test("in the strip, a Content Buddy runs along the yard facing its way, then grooms or sits where it arrives", (t) => {
   t.mock.method(Math, "random", script(NO_TRIP, 0.5, 0.2, NO_TRIP, 0, 0.5, 0.9));
@@ -1210,6 +1223,47 @@ test("with no bed in the yard, Sleep stops a running Buddy at the nearest spot, 
   assert.deepEqual(watch(t, p, 5, 2600), []);
   p.click("wake");
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
+});
+
+// From spot 0 it runs to spot 3 and sits there from the 4th tick, one spot right of both the bed and the spot left of the bowls.
+const sitOneSpotAway = (t) => {
+  t.mock.timers.setTime(T0);
+  const p = open(undefined, YARD);
+  watch(t, p, 4);
+  assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 3 });
+  return p;
+};
+
+test("Feed or Sleep pressed between two ticks starts the trip's ticks at the press, so the Visit's Pose shows when the Buddy arrives, not at the old tick", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [action, pose, up] of [["feed", POSE("eat"), 0], ["sleep", POSE("sleep"), 4]]) {
+    reset();
+    const p = sitOneSpotAway(t);
+    t.mock.timers.setTime(T0 + 4900);
+    p.click(action);
+    const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
+    assert.deepEqual(see(p.render()), walking, action);
+    assert.deepEqual(seeAt(t, p, 5000), walking, `${action}, at the old tick`);
+    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, action);
+    assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000], action);
+  }
+});
+
+test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip under way still arrives a whole second after it began", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [trip, press, pose, up] of [
+    ["feed", "pet", POSE("eat"), 0],
+    ["feed", "feed", POSE("eat"), 0],
+    ["sleep", "clean", POSE("sleep"), 4],
+  ]) {
+    reset();
+    const p = sitOneSpotAway(t);
+    t.mock.timers.setTime(T0 + 4900);
+    p.click(trip);
+    t.mock.timers.setTime(T0 + 5400);
+    p.click(press);
+    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, `${press} on the way`);
+  }
 });
 
 test("after a reload a sleeping Buddy goes onto its bed as soon as the yard is measured, with no run, whatever the panel's state", (t) => {

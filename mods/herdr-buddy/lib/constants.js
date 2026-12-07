@@ -27,6 +27,7 @@ export const VISITS = deepFreeze({
   litter: { thing: "litter-box", spotOffset: 0, liftArtPx: 6, pose: "idle", ticks: 4 },
 });
 export const VISIT_CHANCE = 1 / 4;
+export const CARE_VISITS = deepFreeze({ feed: "eat", sleep: "sleep" });
 
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
