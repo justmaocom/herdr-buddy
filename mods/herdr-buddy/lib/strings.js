@@ -44,7 +44,6 @@ export const REJECTIONS = {
   alreadyAsleep: (name) => `${name} is already asleep`,
 };
 
-export const levelText = (level) => `Level ${level}`;
 export const levelUpText = (level) => `Level ${level}!`;
 export const xpText = (level, xp) => `Lv ${level} · ${xp} XP`;
 

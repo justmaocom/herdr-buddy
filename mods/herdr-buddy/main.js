@@ -27,7 +27,6 @@ import {
   SETTINGS_TITLE,
   SETTING_LABELS,
   TITLE,
-  levelText,
   levelUpText,
   onOffText,
   resetPrompt,
@@ -358,7 +357,7 @@ export default class Buddy extends View {
         .when(!wide, (el) => el.items_center())
         .child(div().font_semibold().child(buddy.name))
         .child(div().text_color(t.muted).child(MOOD_LABELS[mood]))
-        .child(div().text_color(t.muted).child(levelText(level)))
+        .child(div().text_color(t.muted).child(xpText(level, buddy.xp)))
         .child(
           div()
             .min_h(LINE)
@@ -366,11 +365,10 @@ export default class Buddy extends View {
             .when(!wide, (el) => el.text_center())
             .child(this.message?.text ?? ""),
         ),
-      // The wide strip has 128 px for three bars and the XP line, so it packs them tighter.
+      // The wide strip has 128 px for the bars, so it packs them tighter.
       block(wide, 240)
         .gap(wide ? 4 : 8)
-        .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide)))
-        .child(div().text_color(t.muted).child(xpText(level, buddy.xp))),
+        .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide))),
       block(wide, 256)
         .gap(12)
         .when(!wide, (el) => el.items_center())

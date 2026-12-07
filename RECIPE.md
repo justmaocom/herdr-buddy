@@ -13,8 +13,8 @@ The Pose is a square pixel-art cat at the largest whole multiple of 32 px that f
 A wide panel is one row with no title. Its blocks sit 24 px apart, aligned to the top, and every line is 20 px tall. On a narrow window the blocks wrap onto more rows. Left to right:
 
 1. The yard, as tall as the Pose. It takes all the width the other blocks leave, and at least one Pose width. The Pose stands in it at a spot, in front of a room: a warm wall and a wooden floor that follow the theme, dark or light, and a window over a food bowl and a water bowl, a litter box, a cat tree, a scratching board under a framed picture, cardboard boxes, a plant under a wall clock, a cat bed under a shelf, a floor lamp and a bookcase, one per spot. Spot 0 stays empty, because the cat sits there after every reload and would hide what stood there. A short yard shows fewer things, the window and bowls first, then the litter box and the cat tree.
-2. A 192 px block of four left-aligned lines, 2 px apart: the name in semibold, the Mood ("Content", "Busy" and so on) muted, "Level 3" muted, and the message line. The message line is empty unless a care action just happened.
-3. A 240 px block with three bars, 4 px apart, for Fullness, Happiness and Energy, then a muted line that reads "Lv 3 · 240 XP". Each bar is a row with the label on the left and the rounded value on the right, 2 px over a 6 px track (`raised`, radius 3) filled to the value in `accent`.
+2. A 192 px block of four left-aligned lines, 2 px apart: the name in semibold, the Mood ("Content", "Busy" and so on) muted, "Lv 3 · 240 XP" muted, and the message line. The message line is empty unless a care action just happened.
+3. A 240 px block with three bars, 4 px apart, for Fullness, Happiness and Energy. Each bar is a row with the label on the left and the rounded value on the right, 2 px over a 6 px track (`raised`, radius 3) filled to the value in `accent`.
 4. A 256 px block with four buttons in a row that wraps, 8 px apart: Pet, Feed, Play and Sleep. Sleep reads Wake while the cat sleeps. While Agent sync is on, the muted Agent status line sits 12 px under the buttons.
 5. A muted ⚙ at the far right, at the top.
 
@@ -23,7 +23,7 @@ A tall panel, such as a dock on the right, is one centered column with 12 px bet
 1. A header row with "Herdr Buddy" in semibold on the left and a muted ⚙ on the right.
 2. The Pose.
 3. The same four lines, centered. The message line is 20 px tall.
-4. The same three bars, 8 px apart, with 4 px between each label row and its track, and the XP line under them.
+4. The same three bars, 8 px apart, with 4 px between each label row and its track.
 5. The four buttons in a centered row that wraps, 8 px apart.
 6. While Agent sync is on, the muted, centered Agent status line.
 

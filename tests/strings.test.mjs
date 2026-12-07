@@ -56,8 +56,7 @@ test("every Need and care action has a label", () => {
   assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", play: "Play", sleep: "Sleep", wake: "Wake" });
 });
 
-test("Level, level-up and XP lines read as the spec writes them", () => {
-  assert.equal(strings.levelText(3), "Level 3");
+test("level-up and XP lines read as the spec writes them", () => {
   assert.equal(strings.levelUpText(3), "Level 3!");
   assert.equal(strings.xpText(3, 240), "Lv 3 · 240 XP");
 });

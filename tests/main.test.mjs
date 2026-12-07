@@ -354,8 +354,8 @@ const TALL = { width: 240, height: 600 };
 const SIDE = 128;
 const YARD = 6 * SIDE;
 const PANEL = [
-  "Mochi", "Content", "Level 1",
-  "Fullness", "80", "Happiness", "80", "Energy", "80", "Lv 1 · 0 XP",
+  "Mochi", "Content", "Lv 1 · 0 XP",
+  "Fullness", "80", "Happiness", "80", "Energy", "80",
   "Pet", "Feed", "Play", "Sleep",
   "No coding agents here",
 ];
@@ -372,7 +372,7 @@ test("docked as a strip, before any size report too, the panel is one row with n
 test("in a tall panel, a fresh Buddy shows the column top to bottom under its title, with a 192 px Pose", () => {
   const tree = open(TALL).render();
   assert.deepEqual(texts(tree), ["Herdr Buddy", "⚙", ...PANEL]);
-  assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Level 1"] });
+  assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Lv 1 · 0 XP"] });
   assert.equal(arg(poseImage(tree), "size"), 192);
   assert.equal(byId(tree, "yard"), undefined);
 });
@@ -503,7 +503,7 @@ test("clicking the Buddy is Pet: same store, message, Pose and Badge as the Pet 
   assert.equal(seen[0].writes, 1);
   assert.equal(seen[0].buddy.happiness, 85);
   assert.equal(seen[0].buddy.xp, 2);
-  assert.deepEqual(seen[0].lines, ["Mochi", "Reacting", "Level 1", "Mochi purrs ♥"]);
+  assert.deepEqual(seen[0].lines, ["Mochi", "Reacting", "Lv 1 · 2 XP", "Mochi purrs ♥"]);
   assert.equal(seen[0].pose, POSE("happy"));
   assert.equal(seen[0].badge, BADGE("pet"));
 });
@@ -518,7 +518,7 @@ test("a rejected click shows its reason, writes nothing and shows no Reaction", 
   assert.deepEqual(stage(p.render()), {
     pose: POSE("sleep"),
     badge: BADGE("sleep"),
-    lines: ["Mochi", "Asleep", "Level 1", "Mochi is asleep"],
+    lines: ["Mochi", "Asleep", "Lv 1 · 0 XP", "Mochi is asleep"],
   });
 });
 
@@ -532,7 +532,7 @@ test("Pet on cooldown shows the seconds left and ends the Reaction", (t) => {
   assert.deepEqual(stage(p.render()), {
     pose: POSE("idle"),
     badge: null,
-    lines: ["Mochi", "Content", "Level 1", "Ready in 4s"],
+    lines: ["Mochi", "Content", "Lv 1 · 2 XP", "Ready in 4s"],
   });
 });
 
@@ -545,25 +545,23 @@ test("a new message cancels the last one's timer; the live timer clears the mess
   assert.deepEqual(stage(p.render()), {
     pose: POSE("happy"),
     badge: BADGE("feed"),
-    lines: ["Mochi", "Reacting", "Level 1", "Mochi is eating"],
+    lines: ["Mochi", "Reacting", "Lv 1 · 5 XP", "Mochi is eating"],
   });
   const later = makeCx();
   p.tasks[1].fn(later);
   assert.equal(later.notified, 1);
-  assert.deepEqual(stage(p.render()), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Level 1"] });
+  assert.deepEqual(stage(p.render()), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Lv 1 · 5 XP"] });
 });
 
 test("crossing a level shows Level N! while the Pet Reaction still shows", () => {
   host.store[KEY] = stored({ xp: 98 });
   const p = open();
   p.click("pet");
-  const tree = p.render();
-  assert.deepEqual(stage(tree), {
+  assert.deepEqual(stage(p.render()), {
     pose: POSE("happy"),
     badge: BADGE("pet"),
-    lines: ["Mochi", "Reacting", "Level 2", "Level 2!"],
+    lines: ["Mochi", "Reacting", "Lv 2 · 100 XP", "Level 2!"],
   });
-  assert.ok(texts(tree).includes("Lv 2 · 100 XP"));
 });
 
 test("the bars show the Needs time has changed, rounded, before any write", (t) => {
@@ -572,8 +570,8 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   t.mock.timers.setTime(T0 + 120 * MIN);
   const tree = p.render();
   const all = texts(tree);
-  assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Fullness") + 7), [
-    "Fullness", "76", "Happiness", "77", "Energy", "78", "Lv 1 · 0 XP",
+  assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Pet")), [
+    "Fullness", "76", "Happiness", "77", "Energy", "78",
   ]);
   assert.deepEqual(
     nodes(tree).filter((n) => n.kind === "Progress").map((n) => [n.arg, arg(n, "value")]),
@@ -599,7 +597,7 @@ test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep c
   assert.equal(byId(tree, "sleep"), undefined);
   assert.deepEqual(body(tree).slice(-5, -1), ["Pet", "Feed", "Play", "Wake"]);
   assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
-  assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Level 1"] });
+  assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Lv 1 · 2 XP"] });
   p.click("wake");
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "sleep")), ["Sleep"]);
@@ -970,7 +968,7 @@ test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts ther
   p.click("pose");
   let tree = p.render();
   assert.deepEqual({ ...spot(tree), glide: glide(tree) }, { pose: POSE("happy"), at: 3, glide: GLIDE });
-  assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Level 1", "Mochi purrs ♥"]);
+  assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 2 XP", "Mochi purrs ♥"]);
   assert.equal(stage(tree).badge, BADGE("pet"));
   assert.deepEqual(host.writes, [KEY]);
   assert.equal(host.store[KEY].buddy.happiness, 85);
