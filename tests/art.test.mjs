@@ -124,6 +124,19 @@ test("the room stands on the bottom row and shares no colour with the Buddy, so 
   assert.deepEqual([...fills("scene/")].filter((c) => buddy.has(c)), []);
 });
 
+test("the dirty litter box keeps the clean one's outline and footprint, so the litter Visit still lands in it", () => {
+  const clean = stillPixels(read("scene/litter-box.svg").toString());
+  const dirty = stillPixels(read("scene/litter-box-dirty.svg").toString());
+  const outline = "#3b2a26";
+  clean.forEach((row, y) =>
+    row.forEach((color, x) => {
+      if (color === outline || dirty[y][x] === outline) assert.equal(dirty[y][x], color, `outline at (${x}, ${y})`);
+      if (color) assert.notEqual(dirty[y][x], null, `footprint at (${x}, ${y})`);
+    }),
+  );
+  assert.notDeepEqual(dirty, clean);
+});
+
 test("every GIF loops forever through its timeline, and a still is its GIF's first frame", () => {
   for (const pose of POSES) {
     const { width, height, loop, frames, palette } = gif(pose);

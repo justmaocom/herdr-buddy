@@ -426,6 +426,25 @@ test("the strip's yard is a room: the window over the bowls mid-yard, the litter
   assert.deepEqual(nodes(open(TALL).render()).filter((n) => n.kind === "image").map((n) => n.arg), [POSE("idle")], "a tall panel has no room");
 });
 
+test("the litter box looks dirty while the shown cleanliness is 20 or below, asleep or Hungry too, and clean above it", (t) => {
+  for (const [why, buddy, box, later = 0] of [
+    ["at 20", { cleanliness: 20 }, "litter-box-dirty"],
+    ["at 20.4", { cleanliness: 20.4 }, "litter-box"],
+    ["at 21, 30 min on, shown as 19.75", { cleanliness: 21 }, "litter-box-dirty", 30 * MIN],
+    ["asleep", { sleeping: true, cleanliness: 10 }, "litter-box-dirty"],
+    ["Hungry", { fullness: 10, cleanliness: 10 }, "litter-box-dirty"],
+    ["fresh", {}, "litter-box"],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    host.store[KEY] = stored(buddy);
+    const p = open(undefined, YARD);
+    t.mock.timers.setTime(T0 + later);
+    assert.deepEqual(room(p.render()).filter(([name]) => name.startsWith("litter-box")), [[box, 1]], why);
+  }
+  assert.equal(host.store[KEY].buddy.cleanliness, 80, "nothing written");
+});
+
 test("the room's wall and floor are the theme's surface tinted warm: dark in a dark theme, light in a light one", () => {
   const lightness = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0) / 3 / 255;
   for (const [surface, dark] of [["#1e1e2e", true], ["#f7f5f2", false]]) {

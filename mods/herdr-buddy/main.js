@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { CARE_VISITS, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
+import { CARE_VISITS, LOW_NEED, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
 import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
@@ -328,6 +328,8 @@ export default class Buddy extends View {
     const { kind, at, from, visit } = this.roam;
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
     const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
+    // From the Need, not the Mood, so the box looks dirty while the Buddy sleeps or is Hungry too.
+    const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
       .cursor_pointer()
@@ -356,7 +358,7 @@ export default class Buddy extends View {
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
             .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
             // Drawn before the Buddy, so it passes in front.
-            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${name}.svg`).size(side).absolute().top(0).left(spot * side)))
+            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().top(0).left(spot * side)))
             .child(
               figure
                 .absolute()
