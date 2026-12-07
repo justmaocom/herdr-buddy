@@ -1,6 +1,6 @@
 # Persistence
 
-The Buddy is one stored value per app home: the key `herdr-buddy.state.v1` in `shared.json`. The panel loads it when it starts, writes it back only when it changes, and keeps it through a hot reload, a layout switch and a restart. While the window is visible, a check once a minute writes when a shown Need changes, about every 9 minutes on average while awake (spec §5).
+The Buddy is one stored value per app home: the key `herdr-buddy.state.v1` in `shared.json`. The panel loads it when it starts, writes it back only when it changes, and keeps it through a hot reload, a layout switch and a restart. While the window is visible, a check once a minute writes when a shown Need changes, about every 7 minutes on average while awake (spec §5).
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ The Buddy is one stored value per app home: the key `herdr-buddy.state.v1` in `s
 - Save a file of the mod (a sync) to hot reload it.
 - Switch layouts from the palette (`layout.switch`) and back.
 - Quit and reopen Herdr.
-- Click Pet, Feed, Play, Clean or Sleep/Wake in the strip.
+- Click Pet, Feed, Water, Play, Clean or Sleep/Wake in the strip.
 
 ## Driving it with herdr-app
 
@@ -29,7 +29,7 @@ Preconditions:
 - **First write.** Only possible while the key is absent: a new app home, or the first sync of a build that has persistence. Run `key > "$RUN/key-before.json"` (it prints `undefined`), then the Launch rsync, wait, and `key > "$RUN/key-first.json"`. Expect a fresh Buddy: Mochi, Needs 80, XP 0, awake, no cooldowns, settings `agentSync: true, freezeTime: false, reducedMotion: false`, and `lastUpdatedAt` within a second of the sync.
 - **Reload.** Run `key > "$RUN/key-a.json"`. Edit a button label in `mods/herdr-buddy/lib/strings.js` (`Pet` → `Pet!`), run the Launch rsync, then shoot and crop at Doctor's `panel.px`: the edited label proves the reload happened. `key | cmp - "$RUN/key-a.json"` must match. Revert the label with an edit, rsync, and compare again. `doctor.mjs` exits 0.
 - **Layout switch.** Run `herdr-app do layout.switch --name main`, then `herdr-app do layout.switch --name buddy-dev`. The key matches the one before, and `doctor.mjs` exits 0.
-- **Tick.** With the Buddy awake and the window visible, poll the key every 15 s for up to 25 min. The first change moves `lastUpdatedAt` forward by whole minutes and lowers each Need by its rate per minute, cleanliness by 1/24 and fullness by 1/30. From a fresh Buddy it comes 13 min after its `lastUpdatedAt`, with cleanliness 80 − 13/24 ≈ 79.46 and fullness 80 − 13/30 ≈ 79.57.
+- **Tick.** With the Buddy awake and the window visible, poll the key every 15 s for up to 25 min. The first change moves `lastUpdatedAt` forward by whole minutes and lowers each Need by its rate per minute, hydration by 1/20, cleanliness by 1/24 and fullness by 1/30. From a fresh Buddy it comes 11 min after its `lastUpdatedAt`, when hydration shows 79: hydration 80 − 11/20 = 79.45, cleanliness 80 − 11/24 ≈ 79.54 and fullness 80 − 11/30 ≈ 79.63.
 - **Restart.** The person's call. Save the key, ask them to quit and reopen Herdr, then compare. Never quit the app yourself.
 - **Actions.** Not drivable: they need clicks. Report `persist-actions` as not verified with the reason "no click driver (no Accessibility grant)". You may give the person a click script and read the key after each of their clicks.
 

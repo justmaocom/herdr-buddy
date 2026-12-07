@@ -18,7 +18,7 @@ Idempotence follows: A makes the output well-formed, and B keeps it unchanged.
 
 This is a generated-input check, not a proof. No verifier runs on JavaScript, and this machine has no JDK for TLA+. So `check.mjs` runs the real `normalizeState` on seeded, generated inputs and judges each result with an oracle written from spec §7, not from `model.js`. It imports nothing from `model.js` but `normalizeState`, so the oracle can disagree with the code.
 
-Scope and bounds, per run (default seed `20261129`, about 0.9 s on Node 25):
+Scope and bounds, per run (default seed `20261129`, about 1.1 s on Node 25):
 
 - **A:** 20001 stored values. Case 0 is a key never written (`undefined`). The rest is JSON text parsed with `JSON.parse`, since `shared.json` is JSON. 85% follow the schema's shape, with each field missing, mistyped or taken from edge pools. The pools include `1e999` (parses to Infinity), `-0`, `1e-320`, `9007199254740993`, names with surrounding spaces, NBSP, BOM, C0/C1 controls, a lone surrogate, 24 and 25 code points of ASCII and emoji, own `__proto__`/`constructor` keys, duplicate keys, and unknown keys. The other 15% are any JSON value up to depth 2.
 - **B:** 20000 well-formed states, built from spec §7 and round-tripped through JSON. They cover boundary Needs (0, 100, `-0`, `1e-300`, fractions), XP up to `1e300`, names including 24 emoji and a lone surrogate, and every subset of `lastActionAt` keys in random order.
@@ -41,12 +41,12 @@ Not covered:
 | A, B, C | `mods/herdr-buddy/lib/constants.js`: `DEFAULT_NAME`, `NAME_MAX_CODE_POINTS`, `DEFAULT_NEED`, `NEED_MIN`, `NEED_MAX`, `ACTIONS` keys |
 | oracle | `docs/herdr-buddy-SPEC.md` §5 Defaults, §7 (schema, Name, Normalizing) |
 
-**Sync commit:** `10ee6b982971c0fdb5cceddf2ed7706889eb67bb`, confirmed 2026-12-07, when Cleanliness and the `clean` cooldown key joined the schema. The check describes the covered code as of that commit.
+**Sync commit:** `15bc3bdb4017bbe058fcd7993407183276997ee1`, confirmed 2026-12-07, after Hydration and the `water` cooldown key joined the schema. The check describes the covered code as of that commit.
 
 Does your change touch it? Run:
 
 ```sh
-git diff --stat 10ee6b982971c0fdb5cceddf2ed7706889eb67bb -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
+git diff --stat 15bc3bdb4017bbe058fcd7993407183276997ee1 -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
 ```
 
 Any output means rerun the check and reread the oracle against the diff. Move the sync commit forward only after you have confirmed that `check.mjs` still states spec §7 and the code at the new commit, and that it still fails on the three scratch breaks below.
@@ -109,5 +109,10 @@ On 2026-12-07 the three breaks above still failed on the default seed, and so di
 
 - a stored cleanliness replaced by its default (B: `state.buddy.cleanliness: stored 0, loaded 80`);
 - `clean` dropped from the kept cooldowns (B: `state.buddy.lastActionAt.clean: stored 0.5, loaded undefined`).
+
+Later on 2026-12-07, with Hydration in the schema, the three breaks above still failed on the default seed, and so did two more:
+
+- a stored hydration replaced by its default (B: `state.buddy.hydration: stored 44.589389907196164, loaded 80`);
+- `water` dropped from the kept cooldowns (B: `state.buddy.lastActionAt.water: stored 1704445612707.6409, loaded undefined`).
 
 To bring this check back in line after changes that skipped it, use `/pstack:maintain-formal-verification-skill`.

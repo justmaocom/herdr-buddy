@@ -9,7 +9,7 @@ The one cat that lives in the panel (named Mochi until renamed). There is exactl
 _Avoid_: pet (as a noun), cat, companion, agent
 
 **Needs**:
-Fullness, Happiness, Energy and Cleanliness: the four 0–100 values that drift with time and that care restores. Cleanliness is how clean the Buddy's litter box is.
+Fullness, Hydration, Happiness, Energy and Cleanliness: the five 0–100 values that drift with time and that care restores. Hydration is how much water the Buddy has had, so higher is better. Cleanliness is how clean the Buddy's litter box is.
 _Avoid_: stats, attributes
 
 **XP**:
@@ -23,12 +23,16 @@ _Avoid_: rank, stage
 ## Care
 
 **Care action**:
-One of Pet, Feed, Play, Clean, Sleep or Wake, done by a person for the Buddy.
+One of Pet, Feed, Water, Play, Clean, Sleep or Wake, done by a person for the Buddy.
 _Avoid_: command, interaction
 
 **Pet**:
 The care action of stroking the Buddy; clicking the Buddy does the same.
 _Avoid_: pat, cuddle
+
+**Water**:
+The care action of giving the Buddy water, which restores Hydration.
+_Avoid_: drink (that is the Visit it starts), hydrate
 
 **Clean**:
 The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it.
@@ -39,7 +43,7 @@ The care action that puts the Buddy to bed; it stays asleep until Wake.
 _Avoid_: rest
 
 **Cooldown**:
-The wait after an accepted Pet, Feed or Play before that same action is accepted again.
+The wait after an accepted Pet, Feed, Water or Play before that same action is accepted again.
 
 **Reaction**:
 The brief response the Buddy shows to an accepted care action.
@@ -58,7 +62,7 @@ _Avoid_: pause decay
 ## Showing
 
 **Mood**:
-How the Buddy feels right now, read from sleep, its Needs and the Agent status; never stored. The Moods are Asleep, Reacting, Hungry, Tired, Sad, Dirty, Curious, Celebrating, Busy and Content.
+How the Buddy feels right now, read from sleep, its Needs and the Agent status; never stored. The Moods are Asleep, Reacting, Hungry, Thirsty, Tired, Dirty, Sad, Curious, Celebrating, Busy and Content.
 _Avoid_: visual state, emotion
 
 **Content**:
@@ -88,7 +92,7 @@ What a Content or Busy Buddy does by itself in a wide panel: it runs to another 
 _Avoid_: wandering, walking (alone), idle animation
 
 **Visit**:
-A trip to a thing in the yard and what the Buddy does there: it drinks beside the water bowl, perches on the cat tree, scratches the scratching board or uses the litter box by itself, eats beside the food bowl when fed, and lies on the bed while asleep. Its Pose is drawn up onto the thing. Nothing about it is stored.
+A trip to a thing in the yard and what the Buddy does there: it perches on the cat tree, scratches the scratching board or uses the litter box by itself, eats beside the food bowl when fed, drinks beside the water bowl when given water, and lies on the bed while asleep. Its Pose is drawn up onto the thing. Nothing about it is stored.
 _Avoid_: errand, activity, task
 
 **Yard**:
