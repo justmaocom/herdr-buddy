@@ -15,7 +15,6 @@ const BREATH = { rows: [0, 21], dy: 1 };
 const DOZE = { rows: [15, 21], dy: 1 };
 const SIGH = { rows: [0, 22], dy: 1 };
 const HOP = (dy) => ({ rows: [0, POSE_GRID - 1], dy });
-// Down onto the paws, which stay on the bottom row.
 const DIP = { rows: [0, 29], dy: 1 };
 const Z_SMALL = `
 cc_
@@ -88,7 +87,6 @@ const SITTING = `
 .....oooooooooooooooooooooo.....
 `;
 
-// The Buddy lying as a loaf with its eyes shut: sleep, and perch with its eyes open.
 const LOAF = `
 ................................
 ................................
@@ -631,7 +629,6 @@ wwww______wwww
       { ms: 60 },
     ],
   },
-  // The loaf awake on the cat tree: eyes open, it breathes and blinks. The panel shows two loops.
   perch: {
     still: false,
     base: LOAF,
@@ -643,7 +640,6 @@ oooo______oooo
 woow______woow
 ` },
     },
-    // The blink is the loaf's own shut eyes.
     timeline: [
       { parts: ["open"], ms: 800 },
       { parts: ["open"], shift: DOZE, ms: 700 },
@@ -653,8 +649,6 @@ woow______woow
       { parts: ["open"], shift: DOZE, ms: 700 },
     ],
   },
-  // Crouched at the right edge with its head down at the floor, where the next spot's food bowl stands; it dips and laps.
-  // The panel shows four loops at the food bowl and, mirrored, three at the water bowl.
   eat: {
     still: false,
     mirror: "drink",

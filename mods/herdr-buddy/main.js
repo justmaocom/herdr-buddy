@@ -161,7 +161,6 @@ export default class Buddy extends View {
     });
   }
 
-  // A new roam notes when it began, so a stop can work out where a run is drawn.
   steer(roam) {
     if (roam === this.roam) return;
     this.roam = roam;
@@ -178,7 +177,6 @@ export default class Buddy extends View {
   press(action, cx) {
     this.messageTask?.cancel();
     const result = this.act(action);
-    // Fed, the Buddy goes to its bowl; render stops it where it is if it may not move.
     if (action === "feed" && result.accepted) this.steer(sendRoam(this.roam, "eat", Date.now() - this.roamSince, this.cells));
     this.message = messageFor(result);
     this.messageTask = this.message
@@ -254,14 +252,13 @@ export default class Buddy extends View {
     // With Agent sync off, agents are ignored entirely: spaces() is never read. Settings shows no Agent status.
     const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
     const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
-    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it moves only on the panel.
     const next = guideRoam(this.roam, {
       cells: this.cells,
       ms: now - this.roamSince,
       asleep: shown.buddy.sleeping,
-      may: !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active,
+      canMove: !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active,
       // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
-      free: look.mood === "content" || look.mood === "busy",
+      moodRoams: look.mood === "content" || look.mood === "busy",
     });
     this.roams = next.roams;
     this.steer(next.roam);
@@ -309,10 +306,8 @@ export default class Buddy extends View {
     const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
-    // Render settles a Buddy that may not move, so only a moving one runs, grooms or visits, and a sleeping one lies on its bed.
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
-    // A Visit lifts the Pose onto its thing. The Badge stays put: lifted with it, it would leave the panel.
-    const lift = wide && kind === "visit" ? (VISITS[visit].lift * side) / POSE_GRID : 0;
+    const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     const figure = div()
       .id("pose")
       .cursor_pointer()

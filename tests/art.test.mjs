@@ -154,7 +154,6 @@ test("every GIF colour is a fill of a still, its own when it has one, or the tra
 test("a run covers a spot in whole loops, a groom is two loops, and a Visit in a Pose of its own is whole loops", () => {
   assert.equal(ROAM_TICK_MS % loopMs("walk-right"), 0, "walk-right");
   assert.equal(2 * loopMs("groom"), GROOM_TICKS * ROAM_TICK_MS, "groom");
-  // A Visit in a Mood Pose cuts its loop anywhere, as a sit and a Reaction already do.
   const own = Object.entries(VISITS).filter(([, { pose }]) => !STILLS.includes(pose));
   assert.deepEqual(own.map(([visit]) => visit), ["eat", "drink", "perch"]);
   for (const [visit, { pose, ticks }] of own) assert.equal((ticks * ROAM_TICK_MS) % loopMs(pose), 0, visit);
