@@ -1,10 +1,10 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
+import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
-import { ROAM_START, furnish, settleRoam, stepRoam } from "./lib/roam.js";
+import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -156,10 +156,16 @@ export default class Buddy extends View {
       if (!this.roams) return;
       const next = stepRoam(this.roam, this.cells, Math.random);
       if (next === this.roam) return;
-      this.roam = next;
-      this.roamSince = Date.now();
+      this.steer(next);
       cx.notify();
     });
+  }
+
+  // A new roam notes when it began, so a stop can work out where a run is drawn.
+  steer(roam) {
+    if (roam === this.roam) return;
+    this.roam = roam;
+    this.roamSince = Date.now();
   }
 
   act(action) {
@@ -171,7 +177,10 @@ export default class Buddy extends View {
 
   press(action, cx) {
     this.messageTask?.cancel();
-    this.message = messageFor(this.act(action));
+    const result = this.act(action);
+    // Fed, the Buddy goes to its bowl; render stops it where it is if it may not move.
+    if (action === "feed" && result.accepted) this.steer(sendRoam(this.roam, "eat", Date.now() - this.roamSince, this.cells));
+    this.message = messageFor(result);
     this.messageTask = this.message
       ? cx.timer.after(MESSAGE_MS, (cx) => {
           this.message = null;
@@ -245,11 +254,17 @@ export default class Buddy extends View {
     // With Agent sync off, agents are ignored entirely: spaces() is never read. Settings shows no Agent status.
     const agentStatus = !inSettings && shown.settings.agentSync ? (spaces().find((s) => s.active)?.status ?? "none") : null;
     const look = deriveMood(shown, this.message?.reaction ?? null, agentStatus);
-    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it roams only on the panel.
-    // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
-    this.roams = !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active && (look.mood === "content" || look.mood === "busy");
-    // Whatever stopped it, or a yard that shrank under it, the Buddy sits at the spot nearest where it is drawn.
-    if (!this.roams || this.roam.at > this.cells) this.roam = settleRoam(this.roam, now - this.roamSince, this.cells);
+    // Decided once per render, and the roam tick follows it. Settings shows no Buddy, so it moves only on the panel.
+    const next = guideRoam(this.roam, {
+      cells: this.cells,
+      ms: now - this.roamSince,
+      asleep: shown.buddy.sleeping,
+      may: !inSettings && wide && !shown.settings.reducedMotion && !!window()?.active,
+      // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
+      free: look.mood === "content" || look.mood === "busy",
+    });
+    this.roams = next.roams;
+    this.steer(next.roam);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
     return v_flex()
       .id("root")
@@ -293,15 +308,17 @@ export default class Buddy extends View {
     const level = levelOf(buddy.xp);
     const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
-    const { kind, at, from } = this.roam;
-    // Render settles a Buddy that may not roam, so only a roaming one runs or grooms.
-    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : pose;
+    const { kind, at, from, visit } = this.roam;
+    // Render settles a Buddy that may not move, so only a moving one runs, grooms or visits, and a sleeping one lies on its bed.
+    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
+    // A Visit lifts the Pose onto its thing. The Badge stays put: lifted with it, it would leave the panel.
+    const lift = wide && kind === "visit" ? (VISITS[visit].lift * side) / POSE_GRID : 0;
     const figure = div()
       .id("pose")
       .cursor_pointer()
       .on_click((_e, cx) => this.press("pet", cx))
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
-      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side))
+      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
         el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-Math.min(BADGE_OUT, (this.size.width - side) / 2)).text_color(t.accent)),
       );
