@@ -1,4 +1,4 @@
-import { GROOM_CHANCE, GROOM_TICKS, LONGEST_RUN, LONGEST_SIT, ROAM_TICK_MS, SHORTEST_SIT, VISIT_CHANCE, VISITS } from "./constants.js";
+import { CARE_VISITS, GROOM_CHANCE, GROOM_TICKS, LONGEST_RUN, LONGEST_SIT, ROAM_TICK_MS, SHORTEST_SIT, VISIT_CHANCE, VISITS } from "./constants.js";
 
 // Where the Buddy is in the yard, in whole Pose widths from the left edge, and what it does there.
 //   at: the spot it is at, or is running to.   from: the spot a run started at.   steps: ticks left of this kind.
@@ -25,7 +25,8 @@ export const furnish = (cells) => {
   );
 };
 
-const OWN_VISITS = ["drink", "perch", "scratch", "litter"];
+const startedByPerson = (visit) => Object.values(CARE_VISITS).includes(visit);
+const OWN_VISITS = Object.keys(VISITS).filter((visit) => !startedByPerson(visit));
 
 export const spotOf = (visit, cells) => {
   const { thing, spotOffset } = VISITS[visit];
@@ -86,7 +87,7 @@ export function guideRoam(roam, { cells, ms, asleep, canMove, moodRoams }) {
   roam = placeAfterReload(roam, asleep, bed);
   const { kind, visit } = roam;
   const fitsYard = roam.at <= cells && (!visit || spotOf(visit, cells) === roam.at);
-  const goesOn = asleep ? visit === "sleep" : visit === "eat" || (moodRoams && visit !== "sleep");
+  const goesOn = asleep ? visit === "sleep" : visit !== "sleep" && (moodRoams || startedByPerson(visit));
   if (fitsYard && asleep && kind === "visit" && visit === "sleep") return { roam, roams: false };
   if (fitsYard && canMove && goesOn) return { roam, roams: true };
   if (asleep && bed !== null) {

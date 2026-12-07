@@ -193,7 +193,6 @@ function open(size, yardWidth) {
     tasks,
     cx,
     yard,
-    // Fires the live timers that run every `ms`, with one fresh cx, and returns that cx.
     tick: (ms = MIN) => {
       const at = makeCx();
       live(timers).filter((x) => x.ms === ms).forEach(({ fn }) => fn(at));
@@ -294,16 +293,16 @@ test("two copies ticking together write once per shown change", (t) => {
   const a = open();
   const b = open();
   host.writes = [];
-  t.mock.timers.setTime(T0 + 12 * MIN);
+  t.mock.timers.setTime(T0 + 10 * MIN);
   a.tick();
   b.tick();
   assert.equal(host.writes.length, 0);
-  t.mock.timers.setTime(T0 + 13 * MIN);
+  t.mock.timers.setTime(T0 + 11 * MIN);
   a.tick();
   b.tick();
   assert.equal(host.writes.length, 1);
-  assert.equal(host.store[KEY].buddy.lastUpdatedAt, T0 + 13 * MIN);
-  assert.equal(host.store[KEY].buddy.cleanliness, 80 - 13 / 24);
+  assert.equal(host.store[KEY].buddy.lastUpdatedAt, T0 + 11 * MIN);
+  assert.equal(host.store[KEY].buddy.hydration, 80 - 11 / 20);
 });
 
 test("a hidden window ticks without writing, and catches up once shown", (t) => {
@@ -361,8 +360,8 @@ const YARD = 6 * SIDE;
 const BEDLESS_YARD = 4 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
-  "Fullness", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
-  "Pet", "Feed", "Play", "Clean", "Sleep",
+  "Fullness", "80", "Hydration", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
+  "Pet", "Feed", "Water", "Play", "Clean", "Sleep",
   "No coding agents here",
 ];
 
@@ -381,6 +380,19 @@ test("in a tall panel, a fresh Buddy shows the column top to bottom under its ti
   assert.deepEqual(stage(tree), { pose: POSE("idle"), badge: null, lines: ["Mochi", "Content", "Lv 1 · 0 XP"] });
   assert.equal(arg(poseImage(tree), "size"), 192);
   assert.equal(byId(tree, "yard"), undefined);
+});
+
+test("in the strip each bar is one line, a 92 px label, a track that fills the rest and a 24 px number, 4 px apart; a tall panel stacks each label over its track", () => {
+  const up = (tree, node) => nodes(tree).find((n) => n.kids.includes(node));
+  const width = (n) => (n.calls.some(([m]) => m === "flex_1") ? "rest" : arg(n, "w"));
+  const want = [["Fullness", "80"], ["Hydration", "80"], ["Happiness", "80"], ["Energy", "80"], ["Cleanliness", "80"]];
+  const wide = open().render();
+  const lines = nodes(wide).filter((n) => n.kind === "Progress").map((n) => up(wide, up(wide, n)));
+  assert.deepEqual(lines.map((line) => [texts(line), arg(line, "gap"), line.kids.map(width)]), want.map((text) => [text, 8, [92, "rest", 24]]));
+  assert.deepEqual([arg(up(wide, lines[0]), "w"), arg(up(wide, lines[0]), "gap")], [240, 4]);
+  const tall = open(TALL).render();
+  const stacked = nodes(tall).filter((n) => n.kind === "Progress").map((n) => up(tall, n));
+  assert.deepEqual(stacked.map((bar) => [texts(bar), bar.kind, arg(bar, "gap")]), want.map((text) => [text, "v_flex", 4]));
 });
 
 // The room's things in the yard, in drawing order, as [name, spot].
@@ -411,6 +423,25 @@ test("the strip's yard is a room: the window over the bowls mid-yard, the litter
     }
   }
   assert.deepEqual(nodes(open(TALL).render()).filter((n) => n.kind === "image").map((n) => n.arg), [POSE("idle")], "a tall panel has no room");
+});
+
+test("the litter box looks dirty while the shown cleanliness is 20 or below, asleep or Hungry too, and clean above it", (t) => {
+  for (const [why, buddy, box, later = 0] of [
+    ["at 20", { cleanliness: 20 }, "litter-box-dirty"],
+    ["at 20.4", { cleanliness: 20.4 }, "litter-box"],
+    ["at 21, 30 min on, shown as 19.75", { cleanliness: 21 }, "litter-box-dirty", 30 * MIN],
+    ["asleep", { sleeping: true, cleanliness: 10 }, "litter-box-dirty"],
+    ["Hungry", { fullness: 10, cleanliness: 10 }, "litter-box-dirty"],
+    ["fresh", {}, "litter-box"],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    host.store[KEY] = stored(buddy);
+    const p = open(undefined, YARD);
+    t.mock.timers.setTime(T0 + later);
+    assert.deepEqual(room(p.render()).filter(([name]) => name.startsWith("litter-box")), [[box, 1]], why);
+  }
+  assert.equal(host.store[KEY].buddy.cleanliness, 80, "nothing written");
 });
 
 test("the room's wall and floor are the theme's surface tinted warm: dark in a dark theme, light in a light one", () => {
@@ -578,15 +609,15 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   const tree = p.render();
   const all = texts(tree);
   assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Pet")), [
-    "Fullness", "76", "Happiness", "77", "Energy", "78", "Cleanliness", "75",
+    "Fullness", "76", "Hydration", "74", "Happiness", "77", "Energy", "78", "Cleanliness", "75",
   ]);
   assert.deepEqual(
     nodes(tree).filter((n) => n.kind === "Progress").map((n) => [n.arg, arg(n, "value")]),
-    [["fullness", 76], ["happiness", 77], ["energy", 78], ["cleanliness", 75]],
+    [["fullness", 76], ["hydration", 74], ["happiness", 77], ["energy", 78], ["cleanliness", 75]],
   );
   assert.deepEqual(
     nodes(tree).filter((n) => n.kind === "ProgressIndicator").map((n) => arg(n, "w")),
-    ["76%", "77%", "78%", "75%"],
+    ["76%", "74%", "77%", "78%", "75%"],
   );
   assert.equal(host.writes.length, 0);
   assert.equal(host.store[KEY].buddy.fullness, 80);
@@ -602,7 +633,7 @@ test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep c
   tree = p.render();
   assert.deepEqual(texts(byId(tree, "wake")), ["Wake"]);
   assert.equal(byId(tree, "sleep"), undefined);
-  assert.deepEqual(body(tree).slice(-6, -1), ["Pet", "Feed", "Play", "Clean", "Wake"]);
+  assert.deepEqual(body(tree).slice(-7, -1), ["Pet", "Feed", "Water", "Play", "Clean", "Wake"]);
   assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
   assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Lv 1 · 2 XP"] });
   p.click("wake");
@@ -959,7 +990,6 @@ const watch = (t, p, seconds, from = 0) => {
   }
   return stretches;
 };
-// What a person sees `ms` after T0, once the host fires each live 1 s tick due then: a whole number of seconds after it started.
 const seeAt = (t, p, ms) => {
   t.mock.timers.setTime(T0 + ms);
   const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
@@ -1082,6 +1112,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     ["Asleep", POSE("sleep"), () => (host.store[KEY] = stored({ sleeping: true })), undefined, BEDLESS_YARD],
     ["Reacting", POSE("happy"), (p) => p.click("pet")],
     ["Hungry", POSE("sad"), () => (host.store[KEY] = stored({ fullness: 10 }))],
+    ["Thirsty", POSE("sad"), () => (host.store[KEY] = stored({ hydration: 10 }))],
     ["Tired", POSE("sad"), () => (host.store[KEY] = stored({ energy: 10 }))],
     ["Sad", POSE("sad"), () => (host.store[KEY] = stored({ happiness: 10 }))],
     ["Dirty", POSE("sad"), () => (host.store[KEY] = stored({ cleanliness: 10 }))],
@@ -1127,10 +1158,9 @@ test("now and then it runs by itself to a Visit, shows that Visit's Pose drawn u
   let randoms = [];
   t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
   for (const [visit, pick, at, pose, up, ticks] of [
-    ["drink", 0, 4, POSE("drink"), 0, 3],
-    ["perch", 0.25, 5, POSE("perch"), 18, 6],
-    ["scratch", 0.5, 4, POSE("happy"), 3, 3],
-    ["litter", 0.75, 1, POSE("idle"), 6, 4],
+    ["perch", 0, 5, POSE("perch"), 18, 6],
+    ["scratch", 0.4, 4, POSE("happy"), 3, 3],
+    ["litter", 0.8, 1, POSE("idle"), 6, 4],
   ]) {
     reset();
     t.mock.timers.setTime(T0);
@@ -1150,48 +1180,58 @@ test("now and then it runs by itself to a Visit, shows that Visit's Pose drawn u
   }
 });
 
-test("Feed sends the Buddy to the food bowl's spot, left of the bowls, where it eats for 4 s in any Mood, with the Reaction's Badge and message", (t) => {
+test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bowls, where it eats for 4 s or drinks for 3 s in any Mood, with the Reaction's Badge and message", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  host.store[KEY] = stored({ happiness: 10 });
-  const p = open(undefined, YARD);
-  host.writes = [];
-  assert.deepEqual(see(p.render()), { pose: POSE("sad"), at: 0, lift: 0, glide: GLIDE });
-  p.click("feed");
-  assert.deepEqual(host.writes, [KEY]);
-  assert.equal(host.store[KEY].buddy.fullness, 100, "fed at once, not at the bowl");
-  const tree = p.render();
-  assert.deepEqual(see(tree), { pose: WALK("right"), at: 2, lift: 0, glide: RUN(2) });
-  assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", "Mochi is eating"]);
-  assert.equal(stage(tree).badge, BADGE("feed"));
-  p.tasks[0].fn(makeCx());
-  assert.deepEqual(watch(t, p, 10), [
-    { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE, ticks: 4 },
-    { pose: POSE("sad"), at: 2, lift: 0, glide: GLIDE, ticks: 5 },
-  ]);
-  assert.deepEqual(host.writes, [KEY]);
-});
-
-test("where it cannot go, Feed's Reaction plays where the Buddy is: a tall panel, Reduced motion, an inactive window, or no spot left of the bowls", (t) => {
-  t.mock.method(Math, "random", () => 0.5);
-  for (const [why, pose, at, setup, yardWidth = YARD] of [
-    ["a tall panel", POSE("happy"), null, (p) => arg(byId(p.render(), "root"), "on_size_change")(TALL, makeCx())],
-    ["Reduced motion", STILL("happy"), 0, () => (host.store[KEY] = stored({}, { reducedMotion: true }))],
-    ["an inactive window", POSE("happy"), 0, () => (host.active = false)],
-    ["a yard of one spot, the bowls' own", POSE("happy"), 0, () => {}, SIDE],
+  for (const [action, need, at, pose, ticks, message] of [
+    ["feed", "fullness", 2, POSE("eat"), 4, "Mochi is eating"],
+    ["water", "hydration", 4, POSE("drink"), 3, "Mochi is drinking"],
   ]) {
     reset();
-    const p = open(undefined, yardWidth);
-    setup(p);
-    p.render();
+    t.mock.timers.setTime(T0);
+    host.store[KEY] = stored({ happiness: 10 });
+    const p = open(undefined, YARD);
     host.writes = [];
-    p.click("feed");
-    assert.equal(host.store[KEY].buddy.fullness, 100, why);
+    assert.deepEqual(see(p.render()), { pose: POSE("sad"), at: 0, lift: 0, glide: GLIDE }, action);
+    p.click(action);
+    assert.deepEqual(host.writes, [KEY], action);
+    assert.equal(host.store[KEY].buddy[need], 100, `${action}: at once, not at the bowl`);
     const tree = p.render();
-    assert.deepEqual(spot(tree), { pose, at }, why);
-    assert.equal(stage(tree).badge, BADGE("feed"), why);
-    for (let i = 1; i <= 5; i++) {
-      t.mock.timers.setTime(T0 + i * 1000);
-      assert.equal(p.tick(1000).notified, 0, why);
+    assert.deepEqual(see(tree), { pose: WALK("right"), at, lift: 0, glide: RUN(at) }, action);
+    assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", message], action);
+    assert.equal(stage(tree).badge, BADGE(action), action);
+    p.tasks[0].fn(makeCx());
+    assert.deepEqual(watch(t, p, at + ticks + 1), [
+      { pose, at, lift: 0, glide: GLIDE, ticks },
+      { pose: POSE("sad"), at, lift: 0, glide: GLIDE, ticks: 2 },
+    ], action);
+    assert.deepEqual(host.writes, [KEY], action);
+  }
+});
+
+test("where it cannot go, Feed's or Water's Reaction plays where the Buddy is: a tall panel, Reduced motion, an inactive window, or no spot beside the bowls", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [action, need] of [["feed", "fullness"], ["water", "hydration"]]) {
+    for (const [why, pose, at, setup, yardWidth = YARD] of [
+      ["a tall panel", POSE("happy"), null, (p) => arg(byId(p.render(), "root"), "on_size_change")(TALL, makeCx())],
+      ["Reduced motion", STILL("happy"), 0, () => (host.store[KEY] = stored({}, { reducedMotion: true }))],
+      ["an inactive window", POSE("happy"), 0, () => (host.active = false)],
+      ["a yard of one spot, the bowls' own", POSE("happy"), 0, () => {}, SIDE],
+    ]) {
+      reset();
+      t.mock.timers.setTime(T0);
+      const p = open(undefined, yardWidth);
+      setup(p);
+      p.render();
+      host.writes = [];
+      p.click(action);
+      assert.equal(host.store[KEY].buddy[need], 100, `${action}, ${why}`);
+      const tree = p.render();
+      assert.deepEqual(spot(tree), { pose, at }, `${action}, ${why}`);
+      assert.equal(stage(tree).badge, BADGE(action), `${action}, ${why}`);
+      for (let i = 1; i <= 5; i++) {
+        t.mock.timers.setTime(T0 + i * 1000);
+        assert.equal(p.tick(1000).notified, 0, `${action}, ${why}`);
+      }
     }
   }
 });
@@ -1225,7 +1265,6 @@ test("with no bed in the yard, Sleep stops a running Buddy at the nearest spot, 
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
 });
 
-// From spot 0 it runs to spot 3 and sits there from the 4th tick, one spot right of both the bed and the spot left of the bowls.
 const sitOneSpotAway = (t) => {
   t.mock.timers.setTime(T0);
   const p = open(undefined, YARD);
@@ -1295,7 +1334,6 @@ test("on the bed's spot with Reduced motion on, a Buddy put to sleep lies on the
   ]) {
     reset();
     t.mock.timers.setTime(T0);
-    // From spot 0 it runs to the bed's spot, 2, and sits there from the 3rd tick.
     randoms = [NO_TRIP, 0.3];
     const p = open(undefined, YARD);
     watch(t, p, 3);

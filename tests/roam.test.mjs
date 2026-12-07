@@ -72,14 +72,14 @@ test("about one pause in three is a groom, one new run in four is a trip to a Vi
   assert.ok(moving > 0.4 && moving < 0.6, `moving ${moving}`);
 });
 
-test("by itself it drinks, perches, scratches and uses the litter box, each about as often, never eats or sleeps, and always goes somewhere else", () => {
+test("by itself it perches, scratches and uses the litter box, each about as often, never eats, drinks or sleeps, and always goes somewhere else", () => {
   const stretches = walk(9, seeded(11), 40_000);
   const trips = stretches.filter((s) => s.kind === "run" && s.visit);
-  for (const visit of ["drink", "perch", "scratch", "litter"]) {
+  for (const visit of ["perch", "scratch", "litter"]) {
     const share = trips.filter((s) => s.visit === visit).length / trips.length;
-    assert.ok(share > 0.18 && share < 0.32, `${visit} ${share}`);
+    assert.ok(share > 0.27 && share < 0.4, `${visit} ${share}`);
   }
-  assert.ok(trips.every((s) => !["eat", "sleep"].includes(s.visit) && s.at !== s.from));
+  assert.ok(trips.every((s) => !["eat", "drink", "sleep"].includes(s.visit) && s.at !== s.from));
 });
 
 test("ticks that change nothing a person sees return the same object; a new kind or spot is a new object", () => {
@@ -100,10 +100,9 @@ test("ticks that change nothing a person sees return the same object; a new kind
     "same", "same",
     { kind: "sit", at: 0, from: 0 },
     "same", "same",
-    { kind: "run", at: 4, from: 0, visit: "drink" },
-    "same", "same", "same",
-    { kind: "visit", at: 4, from: 4, visit: "drink" },
-    "same",
+    { kind: "run", at: 5, from: 0, visit: "perch" },
+    "same", "same", "same", "same",
+    { kind: "visit", at: 5, from: 5, visit: "perch" },
   ]);
 });
 
@@ -160,6 +159,8 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
   const perching = { kind: "visit", at: 5, from: 5, steps: 6, visit: "perch" };
   const toBowl = { kind: "run", at: 2, from: 0, steps: 2, visit: "eat" };
   const eating = { kind: "visit", at: 2, from: 2, steps: 4, visit: "eat" };
+  const toWater = { kind: "run", at: 4, from: 0, steps: 4, visit: "drink" };
+  const drinking = { kind: "visit", at: 4, from: 4, steps: 3, visit: "drink" };
   const toBed = { kind: "run", at: 2, from: 5, steps: 3, visit: "sleep" };
   const onBed = { kind: "visit", at: 2, from: 2, steps: Infinity, visit: "sleep" };
   const sit = (at) => ({ kind: "sit", at, from: at });
@@ -173,6 +174,8 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
     ["a Visit it made by itself stops like a run", perching, { ...roaming, moodRoams: false }, sit(5), false],
     ["going to its bowl goes on in any Mood", toBowl, { ...roaming, moodRoams: false }, "same", true],
     ["so does eating", eating, { ...roaming, moodRoams: false }, "same", true],
+    ["going to drink goes on in any Mood too, since a person starts it", toWater, { ...roaming, moodRoams: false }, "same", true],
+    ["so does drinking", drinking, { ...roaming, moodRoams: false }, "same", true],
     ["but neither once it may not move", toBowl, { ...roaming, ms: 1000, canMove: false }, sit(1), false],
     ["asleep, it stops where it is drawn and starts for the bed", run, { ...asleep, ms: 2000 }, { kind: "run", at: 2, from: 3, visit: "sleep" }, true],
     ["already at the bed's spot, it lies down there at once", sit(2), asleep, { kind: "visit", at: 2, from: 2, visit: "sleep" }, false],

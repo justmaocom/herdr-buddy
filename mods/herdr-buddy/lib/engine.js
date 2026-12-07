@@ -1,8 +1,14 @@
-import { ACTIONS, AWAY_CAP_MS, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
+import { ACTIONS, AWAY_CAP_MS, DIRTY_HAPPINESS_PER_MINUTE, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
 import { levelOf } from "./model.js";
 
-export const NEEDS = ["fullness", "happiness", "energy", "cleanliness"];
+export const NEEDS = ["fullness", "hydration", "happiness", "energy", "cleanliness"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
+
+const dirtyMinutes = (cleanliness, rate, minutes) => {
+  if (cleanliness <= LOW_NEED) return minutes;
+  if (rate >= 0) return 0;
+  return Math.max(0, minutes - (cleanliness - LOW_NEED) / -rate);
+};
 
 export function advanceTime(state, now) {
   const { buddy } = state;
@@ -11,8 +17,9 @@ export function advanceTime(state, now) {
   if (state.settings.freezeTime) return state;
   const minutes = Math.floor(Math.min(elapsed, AWAY_CAP_MS) / MINUTE_MS);
   const rates = RATES_PER_MINUTE[buddy.sleeping ? "asleep" : "awake"];
+  const drag = { happiness: dirtyMinutes(buddy.cleanliness, rates.cleanliness, minutes) * DIRTY_HAPPINESS_PER_MINUTE };
   const next = { ...buddy, lastUpdatedAt: elapsed > AWAY_CAP_MS ? now : buddy.lastUpdatedAt + minutes * MINUTE_MS };
-  for (const n of NEEDS) next[n] = clamp(buddy[n] + minutes * rates[n]);
+  for (const n of NEEDS) next[n] = clamp(buddy[n] + minutes * rates[n] + (drag[n] ?? 0));
   return { ...state, buddy: next };
 }
 
@@ -48,9 +55,10 @@ export function applyAction(state, action, now) {
     return accept({ ...buddy, sleeping }, null, false);
   }
 
-  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
+  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, maxHydration = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
   if (buddy.sleeping && !whileAsleep) return reject("asleep");
   if (buddy.fullness > maxFullness) return reject("full");
+  if (buddy.hydration > maxHydration) return reject("quenched");
   if (buddy.energy < minEnergy) return reject("tooTired");
   if (buddy.cleanliness > maxCleanliness) return reject("clean");
   const elapsed = now - (buddy.lastActionAt[action] ?? -Infinity);
@@ -68,9 +76,10 @@ export function deriveMood(state, reaction, agentStatus) {
   if (buddy.sleeping) return { mood: "asleep", pose: "sleep", badge: "sleep" };
   if (reaction) return { mood: "reacting", pose: "happy", badge: reaction };
   if (buddy.fullness <= LOW_NEED) return { mood: "hungry", pose: "sad", badge: "fullness" };
+  if (buddy.hydration <= LOW_NEED) return { mood: "thirsty", pose: "sad", badge: "hydration" };
   if (buddy.energy <= LOW_NEED) return { mood: "tired", pose: "sad", badge: "energy" };
-  if (buddy.happiness <= LOW_NEED) return { mood: "sad", pose: "sad", badge: "happiness" };
   if (buddy.cleanliness <= LOW_NEED) return { mood: "dirty", pose: "sad", badge: "cleanliness" };
+  if (buddy.happiness <= LOW_NEED) return { mood: "sad", pose: "sad", badge: "happiness" };
   if (sync && agentStatus === "blocked") return { mood: "curious", pose: "idle", badge: "blocked" };
   if (sync && agentStatus === "done") return { mood: "celebrating", pose: "happy", badge: "done" };
   if (sync && agentStatus === "working") return { mood: "busy", pose: "idle", badge: "working" };

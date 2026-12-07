@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Input, InputState, Progress, ProgressIndicator, ProgressTrack, h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, layout, props, run, settings, setShared, shared, spaces, theme, window } from "herdr";
-import { CARE_VISITS, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
+import { CARE_VISITS, LOW_NEED, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
 import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
@@ -87,24 +87,33 @@ const button = (t, id, label, onClick) =>
 const iconButton = (t, id, glyph, text, onClick) =>
   button(t, id, glyph, onClick).px(8).tooltip(text).accessibility_label(text);
 
-const bar = (t, key, value, wide) =>
-  v_flex()
+const track = (t, key, value) =>
+  Progress.new(key)
+    .value(value)
     .w_full()
-    .gap(wide ? 2 : 4)
-    .child(h_flex().w_full().justify_between().child(NEED_LABELS[key]).child(value))
     .child(
-      Progress.new(key)
-        .value(value)
+      ProgressTrack.new()
         .w_full()
-        .child(
-          ProgressTrack.new()
-            .w_full()
-            .h(6)
-            .rounded(3)
-            .bg(t.raised)
-            .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
-        ),
+        .h(6)
+        .rounded(3)
+        .bg(t.raised)
+        .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
     );
+
+const bar = (t, key, value, wide) =>
+  wide
+    ? h_flex()
+        .w_full()
+        .items_center()
+        .gap(8)
+        .child(div().w(92).flex_none().child(NEED_LABELS[key]))
+        .child(div().flex_1().min_w(0).child(track(t, key, value)))
+        .child(div().w(24).flex_none().child(h_flex().w_full().justify_end().child(value)))
+    : v_flex()
+        .w_full()
+        .gap(4)
+        .child(h_flex().w_full().justify_between().child(NEED_LABELS[key]).child(value))
+        .child(track(t, key, value));
 
 // The room's wall and floor are the theme's surface tinted warm, so they follow a light or a dark theme.
 const WARM = "#f0b27a";
@@ -152,10 +161,10 @@ export default class Buddy extends View {
       const next = tick(load(now), now);
       if (next) save(next);
     });
-    this.startRoamTick(cx);
+    this.restartRoamTick(cx);
   }
 
-  startRoamTick(cx) {
+  restartRoamTick(cx) {
     this.roamTick?.cancel();
     this.roamTick = cx.timer.every(ROAM_TICK_MS, (cx) => {
       if (!this.roams) return;
@@ -185,8 +194,7 @@ export default class Buddy extends View {
     const visit = result.accepted && CARE_VISITS[action];
     if (visit) {
       this.steer(sendRoam(this.roam, visit, Date.now() - this.roamSince, this.cells));
-      // The trip starts between two ticks, so its ticks count from now and its Visit starts as its run's tween ends.
-      this.startRoamTick(cx);
+      this.restartRoamTick(cx);
     }
     this.message = messageFor(result);
     this.messageTask = this.message
@@ -313,11 +321,12 @@ export default class Buddy extends View {
   panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
-    const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
+    const care = ["pet", "feed", "water", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
     const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
+    const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
       .cursor_pointer()
@@ -346,7 +355,7 @@ export default class Buddy extends View {
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
             .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
             // Drawn before the Buddy, so it passes in front.
-            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${name}.svg`).size(side).absolute().top(0).left(spot * side)))
+            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().top(0).left(spot * side)))
             .child(
               figure
                 .absolute()

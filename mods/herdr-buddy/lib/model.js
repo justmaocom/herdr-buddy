@@ -15,6 +15,7 @@ export function createInitialState(now) {
     buddy: {
       name: DEFAULT_NAME,
       fullness: DEFAULT_NEED,
+      hydration: DEFAULT_NEED,
       happiness: DEFAULT_NEED,
       energy: DEFAULT_NEED,
       cleanliness: DEFAULT_NEED,
@@ -50,6 +51,7 @@ export function normalizeState(raw, now) {
     buddy: {
       name: name.ok ? name.name : fresh.buddy.name,
       fullness: need(buddy.fullness, fresh.buddy.fullness),
+      hydration: need(buddy.hydration, fresh.buddy.hydration),
       happiness: need(buddy.happiness, fresh.buddy.happiness),
       energy: need(buddy.energy, fresh.buddy.energy),
       cleanliness: need(buddy.cleanliness, fresh.buddy.cleanliness),

@@ -27,7 +27,7 @@ export const VISITS = deepFreeze({
   litter: { thing: "litter-box", spotOffset: 0, liftArtPx: 6, pose: "idle", ticks: 4 },
 });
 export const VISIT_CHANCE = 1 / 4;
-export const CARE_VISITS = deepFreeze({ feed: "eat", sleep: "sleep" });
+export const CARE_VISITS = deepFreeze({ feed: "eat", water: "drink", sleep: "sleep" });
 
 export const DEFAULT_NEED = 80;
 export const NEED_MIN = 0;
@@ -40,14 +40,16 @@ export const MINUTE_MS = 60_000;
 export const AWAY_CAP_MS = 8 * 60 * MINUTE_MS;
 
 export const RATES_PER_MINUTE = deepFreeze({
-  awake: { fullness: -1 / 30, happiness: -1 / 45, energy: -1 / 60, cleanliness: -1 / 24 },
-  asleep: { fullness: -1 / 30, happiness: -1 / 45, energy: 1 / 2, cleanliness: 0 },
+  awake: { fullness: -1 / 30, hydration: -1 / 20, happiness: -1 / 45, energy: -1 / 60, cleanliness: -1 / 24 },
+  asleep: { fullness: -1 / 30, hydration: -1 / 20, happiness: -1 / 45, energy: 1 / 2, cleanliness: 0 },
 });
+export const DIRTY_HAPPINESS_PER_MINUTE = -1 / 45;
 
 // Keys match `buddy.lastActionAt`.
 export const ACTIONS = deepFreeze({
   pet: { cooldownMs: 5_000, effect: { happiness: 5 }, xp: 2 },
   feed: { cooldownMs: 30_000, effect: { fullness: 20 }, xp: 3, maxFullness: 95 },
+  water: { cooldownMs: 30_000, effect: { hydration: 25 }, xp: 3, maxHydration: 95 },
   play: { cooldownMs: 60_000, effect: { happiness: 15, energy: -10 }, xp: 5, minEnergy: 10 },
   clean: { cooldownMs: 0, effect: { cleanliness: 100 }, xp: 3, maxCleanliness: 95, whileAsleep: true },
 });
