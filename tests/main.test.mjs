@@ -288,7 +288,6 @@ test("two copies ticking together write once per shown change", (t) => {
   const a = open();
   const b = open();
   host.writes = [];
-  // Awake cleanliness 80 → 79.5 after 12 min, still shown as 80.
   t.mock.timers.setTime(T0 + 12 * MIN);
   a.tick();
   b.tick();

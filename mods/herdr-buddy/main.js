@@ -365,7 +365,6 @@ export default class Buddy extends View {
             .when(!wide, (el) => el.text_center())
             .child(this.message?.text ?? ""),
         ),
-      // The wide strip has 128 px for the bars, so it packs them tighter.
       block(wide, 240)
         .gap(wide ? 4 : 8)
         .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide))),

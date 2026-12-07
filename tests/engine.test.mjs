@@ -58,7 +58,6 @@ test("a tick with no rounded change writes nothing, and the partial minute carri
 
 test("repeated minute ticks with no rounded change never write", () => {
   const stored = stateWith();
-  // Cleanliness, the fastest Need, shows 79 first: 80 − 13/24 ≈ 79.46.
   for (let m = 1; m <= 12; m++) assert.equal(tick(stored, NOW + m * MIN), null, `minute ${m}`);
   assert.equal(Math.round(tick(stored, NOW + 13 * MIN).buddy.cleanliness), 79);
 });
