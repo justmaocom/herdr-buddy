@@ -120,7 +120,7 @@ const WARM = "#f0b27a";
 const WOOD = "#b0703c";
 const tint = (base, color, share) =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(base.slice(i, i + 2), 16) * (1 - share) + parseInt(color.slice(i, i + 2), 16) * share).toString(16).padStart(2, "0")).join("")}`;
-// Rows of the Pose's grid: the floor from row 26 to the bottom, under a baseboard on row 25, with a board seam on row 28.
+// Rows of the room's grid: the floor from row 26 to the bottom, under a baseboard on row 25, with a board seam on row 28.
 const band = (px, row, rows, color) => div().absolute().left(0).w_full().top(row * px).h(rows * px).bg(color);
 
 // A block fills the tall column; in the wide row it keeps a fixed width.
@@ -326,13 +326,17 @@ export default class Buddy extends View {
     const { kind, at, from, visit } = this.roam;
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
     const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
+    // In the yard the Buddy is drawn at about 3/4 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
+    const body = wide ? Math.max(1, Math.round((side * 3) / 4 / POSE_GRID)) * POSE_GRID : side;
+    // It stands on its spot's floor, centered, or against the thing a Visit beside it reaches for.
+    const inset = ((side - body) * (1 - (kind === "visit" ? VISITS[visit].spotOffset : 0))) / 2;
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
       .cursor_pointer()
       .on_click((_e, cx) => this.press("pet", cx))
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
-      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(side).when(lift, (el) => el.relative().top(-lift)))
+      .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(body).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
         el.child(svg(`${ASSETS}/badge/${badge}.svg`).size(BADGE).absolute().top(0).right(-Math.min(BADGE_OUT, (this.size.width - side) / 2)).text_color(t.accent)),
       );
@@ -345,7 +349,7 @@ export default class Buddy extends View {
             .flex_1()
             .min_w(side)
             .h(side)
-            // Whole Pose widths only, so the Buddy never stands half outside the yard.
+            // Whole spots only, so the Buddy never stands half outside the yard.
             .on_size_change((size, cx) => {
               this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
               cx.notify();
@@ -359,9 +363,9 @@ export default class Buddy extends View {
             .child(
               figure
                 .absolute()
-                .top(0)
-                .left(at * side)
-                // A run covers one Pose width per tick, the speed the walk cycle is drawn for.
+                .top(side - body)
+                .left(at * side + inset)
+                // A run covers one spot per tick.
                 // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
                 .when(!still, (el) =>
                   el.transition("left", { duration: kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" }),

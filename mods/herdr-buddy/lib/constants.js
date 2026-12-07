@@ -9,7 +9,7 @@ export const NAME_MAX_CODE_POINTS = 24;
 // A Pose is drawn on a POSE_GRID × POSE_GRID grid of art pixels; the panel draws it at a multiple of this.
 export const POSE_GRID = 32;
 
-// Roaming: in the wide strip a Content or Busy Buddy runs one Pose width per tick, then sits or grooms.
+// Roaming: in the wide strip a Content or Busy Buddy runs one spot per tick, then sits or grooms.
 export const ROAM_TICK_MS = 1000;
 export const LONGEST_RUN = 5;
 export const SHORTEST_SIT = 1;
