@@ -41,12 +41,12 @@ Not covered:
 | A, B, C | `mods/herdr-buddy/lib/constants.js`: `DEFAULT_NAME`, `NAME_MAX_CODE_POINTS`, `DEFAULT_NEED`, `NEED_MIN`, `NEED_MAX`, `ACTIONS` keys |
 | oracle | `docs/herdr-buddy-SPEC.md` §5 Defaults, §7 (schema, Name, Normalizing) |
 
-**Sync commit:** `920ee265a24461e8279ba15fe61f38ccf6e6389a`, confirmed 2026-12-07, when Cleanliness and the `clean` cooldown key joined the schema. The check describes the covered code as of that commit.
+**Sync commit:** `10ee6b982971c0fdb5cceddf2ed7706889eb67bb`, confirmed 2026-12-07, when Cleanliness and the `clean` cooldown key joined the schema. The check describes the covered code as of that commit.
 
 Does your change touch it? Run:
 
 ```sh
-git diff --stat 920ee265a24461e8279ba15fe61f38ccf6e6389a -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
+git diff --stat 10ee6b982971c0fdb5cceddf2ed7706889eb67bb -- mods/herdr-buddy/lib/model.js mods/herdr-buddy/lib/constants.js docs/herdr-buddy-SPEC.md
 ```
 
 Any output means rerun the check and reread the oracle against the diff. Move the sync commit forward only after you have confirmed that `check.mjs` still states spec §7 and the code at the new commit, and that it still fails on the three scratch breaks below.
