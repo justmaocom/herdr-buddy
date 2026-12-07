@@ -176,6 +176,7 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
     ["but neither once it may not move", toBowl, { ...roaming, ms: 1000, canMove: false }, sit(1), false],
     ["asleep, it stops where it is drawn and starts for the bed", run, { ...asleep, ms: 2000 }, { kind: "run", at: 2, from: 3, visit: "sleep" }, true],
     ["already at the bed's spot, it lies down there at once", sit(2), asleep, { kind: "visit", at: 2, from: 2, visit: "sleep" }, false],
+    ["so it does while it may not move", sit(2), { ...asleep, canMove: false }, { kind: "visit", at: 2, from: 2, visit: "sleep" }, false],
     ["going to bed goes on", toBed, asleep, "same", true],
     ["but stops where it is drawn once it may not move", toBed, { ...asleep, ms: 1000, canMove: false }, sit(4), false],
     ["lying on its bed, it stays there while it may not move", onBed, { ...asleep, canMove: false }, "same", false],

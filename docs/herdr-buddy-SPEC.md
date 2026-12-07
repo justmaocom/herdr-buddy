@@ -187,7 +187,7 @@ Each Badge cell gives the `badge` value, which is also the file name, and then t
 - Feed: an accepted Feed sends the Buddy from where it is drawn to the eat spot, whatever its Mood, and it eats there for 4 s, with the Reaction's Badge and message as before. Feed's effect on the Needs is immediate. Where it cannot go, because the panel is tall, Reduced motion is on, the window is not active or the yard has no eat spot, the Reaction plays where it is.
 - Sleep: while asleep, the Buddy runs from where it is drawn to the bed and lies on it in the sleep Pose until Wake. With no bed in the yard it sleeps where it is. Lying on its bed, it stays there when the window goes inactive, settings opens or Reduced motion goes on. Woken, it sits on that spot.
 - After a reload, a sleeping Buddy that has not moved yet goes to its bed as soon as the yard has one, with no run, whatever the panel's state. It glides there from spot 0 in 200 ms, or moves there at once with Reduced motion on.
-- Going to bed, going to the bowl and eating carry on through a Mood that is not Content or Busy, but only while the Buddy may move: the panel is wide and shows the Buddy, Reduced motion is off and the window is active. Otherwise it settles as above.
+- Going to bed, going to the bowl and eating carry on through a Mood that is not Content or Busy, but only while the Buddy may move: the panel is wide and shows the Buddy, Reduced motion is off and the window is active. Otherwise it settles as above, and a sleeping Buddy that settles on its bed's spot lies on the bed at once.
 - A Visit, or a run to one, whose thing no longer stands at that spot after a resize ends as a sit inside the yard.
 - No Visit writes to the shared key. A trip to the litter box is only for show.
 

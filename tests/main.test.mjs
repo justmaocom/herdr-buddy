@@ -1286,6 +1286,27 @@ test("after a reload a sleeping Buddy goes onto its bed as soon as the yard is m
   }
 });
 
+test("on the bed's spot with Reduced motion on, a Buddy put to sleep lies on the bed at once, whichever copy took the Sleep", (t) => {
+  let randoms = [];
+  t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
+  for (const [where, sleep] of [
+    ["pressed here", (p) => p.click("sleep")],
+    ["pressed in another copy", () => (host.store[KEY] = stored({ sleeping: true }, { reducedMotion: true }))],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    // From spot 0 it runs to the bed's spot, 2, and sits there from the 3rd tick.
+    randoms = [NO_TRIP, 0.3];
+    const p = open(undefined, YARD);
+    watch(t, p, 3);
+    assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 }, where);
+    host.store[KEY] = stored({}, { reducedMotion: true });
+    sleep(p);
+    assert.deepEqual(see(p.render()), { pose: STILL("sleep"), at: 2, lift: 4, glide: null }, where);
+    assert.deepEqual(watch(t, p, 5, 3000), [], where);
+  }
+});
+
 test("lying on its bed, the Buddy stays there while the window is inactive, settings is open or Reduced motion is on", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const ON_BED = { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE };

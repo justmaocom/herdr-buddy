@@ -110,7 +110,7 @@ The cat also makes Visits to the room's things. Each has a spot to stand on, a P
 - While the cat roams, one new run in four is instead a trip to drink, perch, scratch or the litter box, each as likely, never the one where it stands. The trip goes at one spot per second, however far. After the Visit the cat runs on.
 - An accepted Feed sends the cat from where it is to the food bowl, whatever its Mood. It eats there for 4 s while the Reaction shows as usual. Fullness rises at once. In a tall panel, with Reduced motion on, in an inactive window or with no spot left of the bowls, the Reaction plays where the cat is.
 - Asleep, the cat runs to its bed and lies on it until Wake, even while the window is inactive, settings is open or Reduced motion is on. With no bed in the yard, it sleeps where it is. Woken, it sits on the bed's spot. After a reload, a sleeping cat glides onto its bed in 200 ms, with no run.
-- Going to bed or to the bowl, and eating, go on in any Mood, but only while the cat may move. Any other Visit ends like a sit when roaming stops. A Visit whose thing moves when the yard is resized ends as a sit.
+- Going to bed or to the bowl, and eating, go on in any Mood, but only while the cat may move. A sleeping cat that stops on its bed's spot lies on the bed at once. Any other Visit ends like a sit when roaming stops. A Visit whose thing moves when the yard is resized ends as a sit.
 - Visits write nothing. The litter box is for show.
 
 ## Built from

@@ -89,9 +89,9 @@ export function guideRoam(roam, { cells, ms, asleep, canMove, moodRoams }) {
   const goesOn = asleep ? visit === "sleep" : visit === "eat" || (moodRoams && visit !== "sleep");
   if (fitsYard && asleep && kind === "visit" && visit === "sleep") return { roam, roams: false };
   if (fitsYard && canMove && goesOn) return { roam, roams: true };
-  if (asleep && canMove && bed !== null) {
+  if (asleep && bed !== null) {
     const next = sendRoam(roam, "sleep", ms, cells);
-    return { roam: next, roams: next.kind === "run" };
+    if (canMove || next.kind === "visit") return { roam: next, roams: next.kind === "run" };
   }
   return { roam: settleRoam(roam, ms, cells), roams: canMove && moodRoams };
 }
