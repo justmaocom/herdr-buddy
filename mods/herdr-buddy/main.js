@@ -4,7 +4,7 @@ import { checking, closeOverlay, layout, props, run, settings, setShared, shared
 import { MINUTE_MS, POSE_GRID, ROAM_TICK_MS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
-import { ROAM_START, settleRoam, stepRoam } from "./lib/roam.js";
+import { ROAM_START, furnish, settleRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -105,21 +105,6 @@ const bar = (t, key, value, wide) =>
             .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
         ),
     );
-
-// The room behind the Buddy, one thing per spot, each at its share of the way along the yard, most wanted first:
-// the window over the bowls mid-yard, the litter box at the left, the cat tree at the right, then the rest between.
-const ROOM = [
-  ["window-bowls", 1 / 2], ["litter-box", 0], ["cat-tree", 1], ["scratcher", 1 / 4], ["boxes", 3 / 4],
-  ["plant", 1 / 8], ["bed", 3 / 8], ["lamp", 5 / 8], ["bookcase", 7 / 8],
-];
-// Spot 0 stays free when it can: the Buddy sits there after a reload and would hide what stands there.
-// A short yard leaves out the later of two things that land on one spot.
-const furnish = (cells) => {
-  const first = cells > 2 ? 1 : 0;
-  return ROOM.map(([name, share]) => [name, first + Math.round(share * (cells - first))]).filter(
-    ([, spot], i, all) => all.findIndex(([, s]) => s === spot) === i,
-  );
-};
 
 // The room's wall and floor are the theme's surface tinted warm, so they follow a light or a dark theme.
 const WARM = "#f0b27a";

@@ -9,6 +9,21 @@ const sit = (at, steps = 1) => ({ kind: "sit", at, from: at, steps });
 
 export const ROAM_START = Object.freeze(sit(0));
 
+// The room behind the Buddy, one thing per spot, each at its share of the way along the yard, most wanted first:
+// the window over the bowls mid-yard, the litter box at the left, the cat tree at the right, the bed, then the rest between.
+const ROOM = [
+  ["window-bowls", 1 / 2], ["litter-box", 0], ["cat-tree", 1], ["bed", 1 / 4], ["scratcher", 3 / 4],
+  ["boxes", 3 / 8], ["plant", 1 / 8], ["lamp", 5 / 8], ["bookcase", 7 / 8],
+];
+// Spot 0 stays free when it can: the Buddy sits there after a reload and would hide what stands there.
+// A short yard leaves out the later of two things that land on one spot.
+export const furnish = (cells) => {
+  const first = cells > 2 ? 1 : 0;
+  return ROOM.map(([name, share]) => [name, first + Math.round(share * (cells - first))]).filter(
+    ([, spot], i, all) => all.findIndex(([, s]) => s === spot) === i,
+  );
+};
+
 // The countdown changes nothing a person sees, so it runs in place and the same object comes back:
 // the caller re-renders only for a new one.
 export function stepRoam(roam, cells, random) {

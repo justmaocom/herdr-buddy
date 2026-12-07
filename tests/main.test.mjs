@@ -380,16 +380,17 @@ test("in a tall panel, a fresh Buddy shows the column top to bottom under its ti
 const room = (tree) =>
   byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left") / SIDE]);
 
-test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, more between as the yard widens, all behind the Buddy", () => {
+test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, all behind the Buddy", () => {
   for (const [yardWidth, things] of [
     [null, [["window-bowls", 0]]],
     [2 * SIDE, [["window-bowls", 1], ["litter-box", 0]]],
     [3 * SIDE, [["window-bowls", 1], ["litter-box", 0], ["cat-tree", 2]]],
     [4 * SIDE, [["window-bowls", 2], ["litter-box", 1], ["cat-tree", 3]]],
-    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["scratcher", 2], ["boxes", 4]]],
+    [5 * SIDE, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 4], ["bed", 2]]],
+    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["bed", 2], ["scratcher", 4]]],
     [13 * SIDE + 50, [
-      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["scratcher", 4], ["boxes", 9],
-      ["plant", 2], ["bed", 5], ["lamp", 8], ["bookcase", 11],
+      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["bed", 4], ["scratcher", 9],
+      ["boxes", 5], ["plant", 2], ["lamp", 8], ["bookcase", 11],
     ]],
   ]) {
     const tree = open(undefined, yardWidth).render();
