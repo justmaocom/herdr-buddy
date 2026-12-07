@@ -100,7 +100,7 @@ The part of a wide panel's row that holds the Pose and takes all the width the o
 _Avoid_: lane, ground
 
 **Spot**:
-A place in the yard where the Buddy can stand. Spots are one Pose width apart, numbered from 0 at the yard's left edge.
+A place in the yard where the Buddy can stand. Spots are as wide as the yard is tall, the size of each thing in the room, and numbered from 0 at the yard's left edge. The Buddy is drawn smaller than its spot.
 _Avoid_: slot, tile
 
 ## Coding agents

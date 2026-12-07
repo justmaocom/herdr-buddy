@@ -1,6 +1,6 @@
 import { CARE_VISITS, GROOM_CHANCE, GROOM_TICKS, LONGEST_RUN, LONGEST_SIT, ROAM_TICK_MS, SHORTEST_SIT, VISIT_CHANCE, VISITS } from "./constants.js";
 
-// Where the Buddy is in the yard, in whole Pose widths from the left edge, and what it does there.
+// Where the Buddy is in the yard, in spots from the left edge, and what it does there.
 //   at: the spot it is at, or is running to.   from: the spot a run started at.   steps: ticks left of this kind.
 // The yard's spots are 0..cells, and a run takes one tick per spot.
 

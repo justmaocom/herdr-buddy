@@ -354,7 +354,7 @@ test("render writes nothing, even over a malformed value", () => {
 });
 
 const TALL = { width: 240, height: 600 };
-// The strip's Pose is 128 px before any size report; a yard six Poses wide has spots 0 to 5.
+// The strip's spots are 128 px before any size report; a yard six spots wide has spots 0 to 5.
 const SIDE = 128;
 const YARD = 6 * SIDE;
 const BEDLESS_YARD = 4 * SIDE;
@@ -365,11 +365,12 @@ const PANEL = [
   "No coding agents here",
 ];
 
-test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 128 px Pose", () => {
+test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 96 px Pose in a 128 px yard", () => {
   for (const size of [undefined, { width: 1200, height: 160 }]) {
     const tree = open(size).render();
     assert.deepEqual(texts(tree), [...PANEL, "⚙"]);
-    assert.equal(arg(poseImage(tree), "size"), 128);
+    assert.equal(arg(poseImage(tree), "size"), 96);
+    assert.equal(arg(byId(tree, "yard"), "h"), 128);
     assert.ok(nodes(byId(tree, "yard")).includes(byId(tree, "pose")));
   }
 });
@@ -449,7 +450,7 @@ test("the room's wall and floor are the theme's surface tinted warm: dark in a d
   for (const [surface, dark] of [["#1e1e2e", true], ["#f7f5f2", false]]) {
     host.surface = surface;
     const yard = byId(open(undefined, YARD).render(), "yard");
-    // In rows of the Pose's grid, 4 px each in a 128 px yard: the baseboard, the floor, a board seam.
+    // In rows of the room's grid, 4 px each in a 128 px yard: the baseboard, the floor, a board seam.
     const bands = yard.kids.filter((n) => n.kind === "div" && !arg(n, "id"));
     assert.deepEqual(bands.map((n) => [arg(n, "top") / 4, arg(n, "h") / 4]), [[25, 1], [26, 6], [28, 1]]);
     for (const color of [arg(yard, "bg"), ...bands.map((n) => arg(n, "bg"))]) {
@@ -460,21 +461,23 @@ test("the room's wall and floor are the theme's surface tinted warm: dark in a d
   }
 });
 
-test("the Pose is the largest multiple of 32 px that fits the panel's short side inside the padding, never under 32", () => {
-  for (const [width, height, zoom, side, wide] of [
-    [2560, 200, 1, 160, true],
-    [1200, 100, 1, 64, true],
-    [800, 40, 1, 32, true],
-    [2400, 320, 2, 128, true],
-    [360, 900, 1, 320, false],
-    [200, 800, 1, 160, false],
-    [300, 300, 1, 256, false],
-    [40, 600, 1, 32, false],
+test("the side is the largest multiple of 32 px inside the padding, never under 32; a tall panel draws the Pose at the side, and the yard draws it at the multiple of 32 nearest 3/4 of the side", () => {
+  for (const [width, height, zoom, side, pose, wide] of [
+    [2560, 200, 1, 160, 128, true],
+    [1200, 100, 1, 64, 64, true],
+    [1200, 128, 1, 96, 64, true],
+    [800, 40, 1, 32, 32, true],
+    [2400, 320, 2, 128, 96, true],
+    [360, 900, 1, 320, 320, false],
+    [200, 800, 1, 160, 160, false],
+    [300, 300, 1, 256, 256, false],
+    [40, 600, 1, 32, 32, false],
   ]) {
     reset();
     host.zoom = zoom;
     const tree = open({ width, height }).render();
-    assert.equal(arg(poseImage(tree), "size"), side, `${width}×${height} at zoom ${zoom}`);
+    assert.equal(arg(poseImage(tree), "size"), pose, `${width}×${height} at zoom ${zoom}`);
+    if (wide) assert.equal(arg(byId(tree, "yard"), "h"), side, `${width}×${height} at zoom ${zoom}`);
     assert.equal(texts(tree)[0] !== "Herdr Buddy", wide, `${width}×${height} at zoom ${zoom}`);
   }
 });
@@ -967,10 +970,10 @@ const WALK = (way) => POSE(`walk-${way}`);
 const GLIDE = ["left", { duration: 200, easing: "linear" }];
 const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
-// What a person sees of the Buddy: its file, and its spot along the yard (null with no yard).
+// What a person sees of the Buddy: its file, and its spot along the yard (null with no yard). It stands inside its spot.
 const spot = (tree) => {
   const left = arg(byId(tree, "pose"), "left");
-  return { pose: poseImage(tree).arg, at: left === undefined ? null : left / SIDE };
+  return { pose: poseImage(tree).arg, at: left === undefined ? null : Math.floor(left / SIDE) };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
 const lift = (tree) => {
@@ -1135,7 +1138,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
   }
 });
 
-test("the Buddy runs only over whole Pose widths of the yard, measured in logical px, and a narrowing yard pulls it back inside", (t) => {
+test("the Buddy runs only over whole spots of the yard, measured in logical px, and a narrowing yard pulls it back inside", (t) => {
   t.mock.method(Math, "random", () => 0.999999);
   for (const [zoom, width, far] of [[1, 4 * SIDE - 1, 2], [2, 2 * 4 * SIDE, 3], [1, 2 * SIDE, 1]]) {
     reset();
@@ -1205,6 +1208,23 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
       { pose: POSE("sad"), at, lift: 0, glide: GLIDE, ticks: 2 },
     ], action);
     assert.deepEqual(host.writes, [KEY], action);
+  }
+});
+
+test("in the yard the 96 px Buddy stands on its spot's floor: centered, or against the bowl it eats or drinks from", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
+  for (const [action, at, inset] of [["feed", 2, 32], ["water", 4, 0]]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    host.store[KEY] = stored({ happiness: 10 });
+    const p = open(undefined, YARD);
+    assert.deepEqual(place(p.render()), { top: 32, left: 16 }, `${action}: sitting on spot 0`);
+    p.click(action);
+    p.render();
+    p.tasks[0].fn(makeCx());
+    watch(t, p, at);
+    assert.deepEqual(place(p.render()), { top: 32, left: at * SIDE + inset }, action);
   }
 });
 

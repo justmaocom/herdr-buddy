@@ -702,7 +702,7 @@ nn
   },
 };
 
-// The room the Buddy roams: things that stand behind it in the yard, each a still on the Pose's grid.
+// The room the Buddy roams: things that stand behind it in the yard, each a still on the room's grid, drawn at the spot's scale.
 // Its colours share none with PALETTE, so panel.mjs (verify-herdr-buddy) finds the Buddy by colour in front of them.
 const SCENE_PALETTE = {
   o: "#3b2a26", f: "#f6ead2", g: "#a9d6ee", l: "#e8f6fc", r: "#e07a5f", R: "#b5553e", k: "#c58a55", K: "#8c5a34",
