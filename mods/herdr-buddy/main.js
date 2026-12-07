@@ -87,24 +87,34 @@ const button = (t, id, label, onClick) =>
 const iconButton = (t, id, glyph, text, onClick) =>
   button(t, id, glyph, onClick).px(8).tooltip(text).accessibility_label(text);
 
-const bar = (t, key, value, wide) =>
-  v_flex()
+const track = (t, key, value) =>
+  Progress.new(key)
+    .value(value)
     .w_full()
-    .gap(wide ? 2 : 4)
-    .child(h_flex().w_full().justify_between().child(NEED_LABELS[key]).child(value))
     .child(
-      Progress.new(key)
-        .value(value)
+      ProgressTrack.new()
         .w_full()
-        .child(
-          ProgressTrack.new()
-            .w_full()
-            .h(6)
-            .rounded(3)
-            .bg(t.raised)
-            .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
-        ),
+        .h(6)
+        .rounded(3)
+        .bg(t.raised)
+        .child(ProgressIndicator.new().w(`${value}%`).h_full().rounded(3).bg(t.accent)),
     );
+
+// Five stacked bars are taller than the strip's 128 px of content, so there each bar is one line.
+const bar = (t, key, value, wide) =>
+  wide
+    ? h_flex()
+        .w_full()
+        .items_center()
+        .gap(8)
+        .child(div().w(92).flex_none().child(NEED_LABELS[key]))
+        .child(div().flex_1().min_w(0).child(track(t, key, value)))
+        .child(div().w(24).flex_none().child(h_flex().w_full().justify_end().child(value)))
+    : v_flex()
+        .w_full()
+        .gap(4)
+        .child(h_flex().w_full().justify_between().child(NEED_LABELS[key]).child(value))
+        .child(track(t, key, value));
 
 // The room's wall and floor are the theme's surface tinted warm, so they follow a light or a dark theme.
 const WARM = "#f0b27a";
@@ -313,7 +323,7 @@ export default class Buddy extends View {
   panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
-    const care = ["pet", "feed", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
+    const care = ["pet", "feed", "water", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
     const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;

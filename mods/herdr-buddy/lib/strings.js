@@ -4,14 +4,15 @@ export const TITLE = "Herdr Buddy";
 export const SETTINGS_GLYPH = "⚙";
 export const SETTINGS_TITLE = "Settings";
 
-export const NEED_LABELS = { fullness: "Fullness", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" };
+export const NEED_LABELS = { fullness: "Fullness", hydration: "Hydration", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" };
 
-export const ACTION_LABELS = { pet: "Pet", feed: "Feed", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" };
+export const ACTION_LABELS = { pet: "Pet", feed: "Feed", water: "Water", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" };
 
 export const MOOD_LABELS = {
   asleep: "Asleep",
   reacting: "Reacting",
   hungry: "Hungry",
+  thirsty: "Thirsty",
   tired: "Tired",
   sad: "Sad",
   dirty: "Dirty",
@@ -33,6 +34,7 @@ export const AGENT_STATUS_LINES = {
 export const REACTIONS = {
   pet: (name) => `${name} purrs ♥`,
   feed: (name) => `${name} is eating`,
+  water: (name) => `${name} is drinking`,
   play: (name) => `${name} is playing`,
   clean: (name) => `${name}'s litter box is clean`,
 };
@@ -40,6 +42,7 @@ export const REACTIONS = {
 export const REJECTIONS = {
   asleep: (name) => `${name} is asleep`,
   full: (name) => `${name} is full`,
+  quenched: (name) => `${name} isn't thirsty`,
   tooTired: (name) => `${name} is too tired`,
   clean: (name) => `${name}'s litter box is already clean`,
   cooldown: (_name, { secondsLeft }) => `Ready in ${secondsLeft}s`,

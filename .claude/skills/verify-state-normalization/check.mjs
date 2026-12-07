@@ -26,8 +26,8 @@ const times = (max, f) => Array.from({ length: (r() * (max + 1)) | 0 }, f);
 const shuffle = (xs) => xs.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 
 // ---- Oracle: spec §7, written without model.js so the two can disagree ----
-const NEEDS = ["fullness", "happiness", "energy", "cleanliness"];
-const ACTION_KEYS = ["pet", "feed", "play", "clean"];
+const NEEDS = ["fullness", "hydration", "happiness", "energy", "cleanliness"];
+const ACTION_KEYS = ["pet", "feed", "water", "play", "clean"];
 const BUDDY_KEYS = ["name", ...NEEDS, "xp", "sleeping", "lastUpdatedAt", "lastActionAt"];
 const SETTING_KEYS = ["agentSync", "freezeTime", "reducedMotion"];
 const isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -109,9 +109,9 @@ const BOOLS = ["true", "false"];
 const storedText = () =>
   r() < 0.15 ? any(2) : shaped({
     buddy: () => r() < 0.9 ? shaped({
-      name: or(STRS), fullness: or(NUMS), happiness: or(NUMS), energy: or(NUMS), cleanliness: or(NUMS), xp: or(NUMS),
+      name: or(STRS), fullness: or(NUMS), hydration: or(NUMS), happiness: or(NUMS), energy: or(NUMS), cleanliness: or(NUMS), xp: or(NUMS),
       sleeping: or(BOOLS), lastUpdatedAt: or(NUMS),
-      lastActionAt: () => r() < 0.85 ? shaped({ pet: or(NUMS), feed: or(NUMS), play: or(NUMS), clean: or(NUMS) }) : any(1),
+      lastActionAt: () => r() < 0.85 ? shaped({ pet: or(NUMS), feed: or(NUMS), water: or(NUMS), play: or(NUMS), clean: or(NUMS) }) : any(1),
     }) : any(1),
     settings: () => r() < 0.9 ? shaped({ agentSync: or(BOOLS), freezeTime: or(BOOLS), reducedMotion: or(BOOLS) }) : any(1),
   });
@@ -124,7 +124,7 @@ const wellFormed = () => {
   for (const k of shuffle(ACTION_KEYS)) if (r() < 0.6) lastActionAt[k] = pick([0, -1, 0.5, 1e300, 1.7e12 + r() * 1e10]);
   return JSON.parse(JSON.stringify({
     buddy: {
-      name: pick(NAMES), fullness: needValue(), happiness: needValue(), energy: needValue(), cleanliness: needValue(),
+      name: pick(NAMES), fullness: needValue(), hydration: needValue(), happiness: needValue(), energy: needValue(), cleanliness: needValue(),
       xp: pick([0, 1, (r() * 1e6) | 0, 2 ** 53, 1e300]), sleeping: r() < 0.5,
       lastUpdatedAt: pick([0, -1e12, 0.5, 1e300, 1.7e12 + r() * 1e10]), lastActionAt,
     },
@@ -134,7 +134,7 @@ const wellFormed = () => {
 
 // ---- Property C input: a well-formed state with some fields damaged, and the §7 result ----
 // Defaults from spec §5/§7, as literals: Mochi, Needs 80, xp 0, awake, no cooldowns, lastUpdatedAt = now.
-const DEFAULT_BUDDY = (now) => ({ name: "Mochi", fullness: 80, happiness: 80, energy: 80, cleanliness: 80, xp: 0, sleeping: false, lastUpdatedAt: now, lastActionAt: {} });
+const DEFAULT_BUDDY = (now) => ({ name: "Mochi", fullness: 80, hydration: 80, happiness: 80, energy: 80, cleanliness: 80, xp: 0, sleeping: false, lastUpdatedAt: now, lastActionAt: {} });
 const DEFAULT_SETTINGS = { agentSync: true, freezeTime: false, reducedMotion: false };
 const WRONG = ["50", null, true, [], {}, "", 1e999]; // 1e999 stores as null
 // Each damage names the path it breaks and edits raw and expected together; f returns the bad value.

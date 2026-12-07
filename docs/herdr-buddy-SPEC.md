@@ -20,8 +20,8 @@ v0.1.0 is published to herdr.dev/mods. v0.2.0 redraws the Buddy as animated Pose
 |---|---|---|
 | F01 | P0 | Docked bottom strip, default height 160 logical px: one row in a wide panel, one column in a tall one; resize and hide/reopen through Herdr layout controls; one key hides and reopens it. |
 | F02 | P0 | One Buddy per app home: an original pixel-art cat on a 32×32 grid, named Mochi by default. |
-| F03 | P0 | Care actions Pet, Feed, Play, Clean and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
-| F04 | P0 | Needs (fullness, happiness, energy, cleanliness), XP and derived Level. |
+| F03 | P0 | Care actions Pet, Feed, Water, Play, Clean and Sleep/Wake; clicking the Buddy is Pet. Immediate Reaction. |
+| F04 | P0 | Needs (fullness, hydration, happiness, energy, cleanliness), XP and derived Level. |
 | F05 | P0 | Four animated Mood Poses with stills, plus a Badge; roaming in a wide panel, with walk and groom Poses; Visits to the room's bed, bowls, cat tree, scratching board and litter box, with eat, drink and perch Poses; Reduced motion setting. |
 | F06 | P0 | Local persistence through restart, hot reload and layout switches. |
 | F07 | P0 | Optional Agent status of the shown space, read only. |
@@ -66,8 +66,8 @@ A wide panel shows one row with no title, left to right:
 
 1. The yard, which takes all the width the other blocks leave and holds the Pose with its Badge. It is furnished as a room: the wall and floor from the theme (§3, Colors and art), and up to nine things, one per spot, each a Pose-sized still drawn behind the Buddy. Each thing has a share of the way along the yard, from the first spot it may use to the last, and stands on the spot nearest that share. In order of priority: the window over the bowls at 1/2, the litter box at 0, the cat tree at 1, the bed at 1/4, the scratching board at 3/4, the boxes at 3/8, the plant at 1/8, the lamp at 5/8 and the bookcase at 7/8. The first five are the things the Buddy uses (§5, Visits), so they come first. The first spot is 1 when the yard has four spots or more, and 0 otherwise: an awake Buddy sits on spot 0 after a reload and would hide whatever stood there. When two things land on one spot, the later one is left out, so a short yard keeps the window and bowls, then the litter box and the cat tree. The bed shows from 5 spots, a yard of 6 spots shows the first five, and all nine show from 10 spots on. From 7 to 9 spots the later things take turns as the yard widens: 7 spots add the boxes, 8 show the plant and the lamp but not the boxes or the bookcase, and 9 show the boxes, the plant and the bookcase but not the lamp.
 2. The stage text, 192 px wide and left aligned: name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
-3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness), 240 px wide.
-4. Five buttons in a row that wraps (Pet, Feed, Play, Clean, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
+3. Five labeled bars with numbers (Fullness, Hydration, Happiness, Energy, Cleanliness), 240 px wide and 4 px apart. Each bar is one line: the label in a 92 px column, the track filling the rest, and the number right-aligned in a 24 px column, 8 px apart. Five stacked bars would need 156 px, more than the strip's 128 px of content; five lines take 116.
+4. Six buttons in a row that wraps onto two rows (Pet, Feed, Water, Play, Clean, and Sleep/Wake as one toggle) with the Agent status line under them, 256 px wide.
 5. ⚙, at the far right and at the top.
 
 Blocks are 24 px apart inside 16 px of padding, and every line is 20 px tall. The row wraps on a narrow window, and the panel scrolls down.
@@ -76,15 +76,15 @@ A tall panel shows, top to bottom:
 
 1. A header with "Herdr Buddy" and ⚙.
 2. The stage: Pose with Badge, name, Mood text, Level and XP ("Lv 3 · 240 XP"), and a message line.
-3. Four labeled bars with numbers (Fullness, Happiness, Energy, Cleanliness).
-4. Five buttons: Pet, Feed, Play, Clean, and Sleep/Wake (one toggle).
+3. Five labeled bars (Fullness, Hydration, Happiness, Energy, Cleanliness), each a row with the label and its number over the track.
+4. Six buttons: Pet, Feed, Water, Play, Clean, and Sleep/Wake (one toggle).
 5. An Agent status line.
 
 In both shapes, the Agent status line shows only when agent sync is on, even while the Buddy is asleep. The Pose is square, at the largest whole multiple of 32 px that fits: the height minus 32 in a wide panel (128 px in the 160 px strip), the width minus 32 in a tall one (160 px at 200, 192 px at 240, 320 px at 360), never below 32. Each art pixel then covers whole screen pixels at 1×. The Badge is 27 px, at the Pose's top, and hangs 18 px past the Pose's right edge so it clears the ears. In a tall panel it hangs no farther than the panel's edge: min(18, (width − side) / 2) px.
 
 Behavior:
 
-- **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi is too tired", "Mochi's litter box is already clean", "Ready in 12s".
+- **Buttons:** always enabled. A rejected action shows its reason on the message line for 2 s, e.g. "Mochi is asleep", "Mochi is full", "Mochi isn't thirsty", "Mochi is too tired", "Mochi's litter box is already clean", "Ready in 12s".
 - **Messages:** an accepted action shows its Reaction on the same line. Crossing a level shows "Level N!" there; v0.1 adds no celebration Pose.
 - **Settings:** ⚙ swaps the panel body for a settings view: a name field (`InputState`), toggles for agent sync, Freeze time and reduced motion, Reset, and Done. Reset turns into "Confirm reset / Cancel" and acts only on Confirm. A wide panel shows them in its one row, with ⚙ last and no title. A tall panel shows them in the column under a "Settings" header. No overlay is used.
 - **Input:** no focus stealing and no sound. Only the name field takes the keyboard, and only when clicked. One global key, ⌘⇧B, hides and shows the panel (§3, Key).
@@ -92,12 +92,13 @@ Behavior:
 
 ## 5. Game model
 
-**Defaults:** fullness = happiness = energy = cleanliness = 80, xp = 0, awake. Cleanliness is how clean the Buddy's litter box is. Needs are stored fractionally, clamped to 0–100 and shown rounded. XP is a nonnegative integer that never decreases. Level = 1 + floor(xp / 100). There is no death, no permanent loss and no stat that only drops.
+**Defaults:** fullness = hydration = happiness = energy = cleanliness = 80, xp = 0, awake. Hydration is how much water the Buddy has had. Cleanliness is how clean its litter box is. Needs are stored fractionally, clamped to 0–100 and shown rounded. XP is a nonnegative integer that never decreases. Level = 1 + floor(xp / 100). There is no death, no permanent loss and no stat that only drops.
 
 | Care action | Effect | Conditions | Cooldown | Reaction |
 |---|---|---|---|---|
 | Pet | happiness +5; XP +2 only if the shown (rounded) happiness was < 100 | awake | 5 s | ♥ |
 | Feed | fullness +20, XP +3 | awake; fullness ≤ 95 | 30 s | eating |
+| Water | hydration +25, XP +3 | awake; hydration ≤ 95 | 30 s | drinking |
 | Play | happiness +15, energy −10, XP +5 | awake; energy ≥ 10 | 60 s | playing |
 | Clean | cleanliness +100 (clamped: the box is fully clean), XP +3 | cleanliness ≤ 95; awake or asleep, since the person cleans the box | — | clean |
 | Sleep | asleep | awake | — | (Asleep Mood) |
@@ -115,6 +116,7 @@ Rules for care actions:
 | Need | Change per minute |
 |---|---|
 | Fullness | −1/30 |
+| Hydration | −1/20 |
 | Happiness | −1/45 |
 | Happiness, while cleanliness ≤ 20 | a further −1/45 |
 | Energy, awake | −1/60 |
@@ -122,27 +124,28 @@ Rules for care actions:
 | Cleanliness, awake | −1/24 |
 | Cleanliness, asleep | 0 |
 
-Fullness and happiness keep dropping while asleep. Cleanliness holds, because a sleeping cat does not use the litter box. Sleep lasts until Wake, even at full energy. A dirty litter box drags happiness: while cleanliness is 20 or below, awake or asleep, happiness drops twice as fast. Time is split where cleanliness reaches 20, so the drag covers only the dirty part of the elapsed minutes, however they are cut up.
+Fullness, hydration and happiness keep dropping while asleep. Cleanliness holds, because a sleeping cat does not use the litter box. Sleep lasts until Wake, even at full energy. A dirty litter box drags happiness: while cleanliness is 20 or below, awake or asleep, happiness drops twice as fast. Time is split where cleanliness reaches 20, so the drag covers only the dirty part of the elapsed minutes, however they are cut up.
 
 - **Display:** shown Needs = `advanceTime(stored, now)`, and elapsed = clamp(now − `lastUpdatedAt`, 0, 8 h).
 - **Minute timer:** once a minute, only while `window()?.visible`, read the latest state and advance it.
   - If a rounded Need changed, write. When the elapsed time was capped, set `lastUpdatedAt = now` so the excess is discarded. Otherwise move `lastUpdatedAt` forward by the whole minutes applied, which keeps the partial minute.
   - If `now < lastUpdatedAt` (the clock went back), write with `lastUpdatedAt = now`.
   - Otherwise do nothing.
-- **Write rate:** while visible and awake, each Need's shown value changes once every 24 (cleanliness), 30 (fullness), 45 (happiness, 22.5 while the litter box is dirty) or 60 (energy) min. This therefore writes about every 9 min on average, 1 to 24 min apart: 164 writes in a simulated day of ticks from a fresh Buddy. While asleep it writes every 2 min until energy is full.
+- **Write rate:** while visible and awake, each Need's shown value changes once every 20 (hydration), 24 (cleanliness), 30 (fullness), 45 (happiness, 22.5 while the litter box is dirty) or 60 (energy) min. This therefore writes about every 7 min on average, 1 to 20 min apart: 212 writes in a simulated day of ticks from a fresh Buddy, the first at 11 min. While asleep it writes every 2 min until energy is full.
 - **Why the cap only hits Away time:** while visible, `lastUpdatedAt` never falls more than an hour behind, unless every Need is pinned at a bound and time changes nothing anyway. A stale `lastUpdatedAt` therefore only builds up during Away time, which is how only 8 h of it counts.
 - **Freeze time:** nothing changes with time. Toggling it advances with the old setting, then sets `lastUpdatedAt = now`, so frozen time is never backfilled.
 - **Clock rollback:** elapsed below 0 counts as 0. A `lastActionAt` in the future counts as no cooldown.
 
-The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −21 happiness (−43 on a day the litter box stays dirty), −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Dirty after about 1.5 days without a Clean, Hungry after about 1.9 days unfed, Sad after about 2.8 days with the box kept clean or about 2.2 days without a Clean, and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds and about one Clean a day; tune after living with it.
+The resulting rhythm, assuming 8 h a day in view and 16 h away (capped at 8), is −32 fullness, −48 hydration, −21 happiness (−43 on a day the litter box stays dirty), −16 energy and −40 cleanliness per day. Starting from 80, the Buddy turns Thirsty after about 1.25 days without Water, Dirty after about 1.5 days without a Clean, Hungry after about 1.9 days unfed, Sad after about 2.8 days with the box kept clean or about 2.2 days without a Clean, and Tired after about 3.75 days (sooner with Play). Expected care is 1–2 feeds, about two Waters and one Clean a day; tune after living with it.
 
 **Mood**, highest first; derived on read, never stored:
 
 | Mood | When | Pose | Badge |
 |---|---|---|---|
 | Asleep | asleep | sleep | sleep (Zz) |
-| Reacting | a Reaction is showing | happy | pet (heart), feed (fish), play (ball of yarn) or clean (sparkle) |
+| Reacting | a Reaction is showing | happy | pet (heart), feed (fish), water (water drop), play (ball of yarn) or clean (sparkle) |
 | Hungry | fullness ≤ 20 | sad | fullness (fish bone) |
+| Thirsty | hydration ≤ 20 | sad | hydration (a water drop with a little water left) |
 | Tired | energy ≤ 20 | sad | energy (low battery) |
 | Dirty | cleanliness ≤ 20 | sad | cleanliness (stink lines over a litter box) |
 | Sad | happiness ≤ 20 | sad | happiness (broken heart) |
@@ -166,7 +169,7 @@ Each Badge cell gives the `badge` value, which is also the file name, and then t
 - Spots are whole Pose widths along the yard, numbered from 0 at its left edge. A yard W px wide has spots 0 to floor(W / side) − 1. A yard narrower than two Pose widths has only spot 0, and the Buddy sits there.
 - Roaming repeats a run, then a pause, starting with a run. One new run in four (`VISIT_CHANCE`) is instead a trip to a Visit (below). A run goes to any other spot at most 5 away, each as likely, at one spot per second. It shows `walk-right.gif` or `walk-left.gif` for its direction.
 - A pause is a 4 s groom showing `groom.gif` one time in three. Otherwise it is a sit of 1, 2 or 3 s, each as likely, showing the idle Pose.
-- The roam tick runs every 1 s. It does nothing unless the last render left the Buddy moving in the yard, and it re-renders only when a run, a pause or a Visit starts. An accepted Feed or Sleep starts it again at the press, so the trip that press starts ends on a tick, and the Visit's Pose shows as the run's tween ends.
+- The roam tick runs every 1 s. It does nothing unless the last render left the Buddy moving in the yard, and it re-renders only when a run, a pause or a Visit starts. An accepted Feed, Water or Sleep starts it again at the press, so the trip that press starts ends on a tick, and the Visit's Pose shows as the run's tween ends.
 - When roaming stops being allowed, `render` settles the Buddy, whatever the cause: a Pet lands, a Need drops to 20 or below, an agent finishes or needs the person, the window loses focus, settings opens, or Reduced motion goes on. A running Buddy stops at the spot nearest where it is drawn, judged from the time since its run began, and glides there in 200 ms. With Reduced motion on, it moves there with no glide. A grooming Buddy, or one on a Visit it made by itself, sits where it is.
 - A settled Buddy shows its Mood's Pose at its spot. A Reaction therefore plays where the Buddy is, and clicking a running Buddy is still Pet.
 - When roaming is allowed again, the next tick starts a run from that spot.
@@ -178,17 +181,17 @@ Each Badge cell gives the `badge` value, which is also the file name, and then t
 |---|---|---|---|---|---|---|
 | sleep | bed | on it | 4 | sleep | until Wake | Sleep |
 | eat | window over the bowls | one spot left, by the food bowl | 0 | eat | 4 s | Feed |
-| drink | window over the bowls | one spot right, by the water bowl | 0 | drink | 3 s | itself |
+| drink | window over the bowls | one spot right, by the water bowl | 0 | drink | 3 s | Water |
 | perch | cat tree | on it | 18 | perch | 6 s | itself |
 | scratch | scratching board | on it | 3 | happy | 3 s | itself |
 | litter | litter box | in it | 6 | idle | 4 s | itself |
 
 - A Visit exists only where its thing stands in the yard and its standing spot is inside the yard. In a yard of 6 spots the Buddy eats on the bed's spot and drinks on the scratching board's.
-- By itself: when a Content or Busy Buddy starts a new run, one time in four it instead runs, any distance at one spot per second, to the spot of a Visit it makes by itself, each as likely, never the one where it stands. It shows that Visit's Pose for its time, then roams on with a run. It never eats or sleeps by itself.
-- Feed: an accepted Feed sends the Buddy from where it is drawn to the eat spot, whatever its Mood, and it eats there for 4 s, with the Reaction's Badge and message as before. Feed's effect on the Needs is immediate. Where it cannot go, because the panel is tall, Reduced motion is on, the window is not active or the yard has no eat spot, the Reaction plays where it is.
+- By itself: when a Content or Busy Buddy starts a new run, one time in four it instead runs, any distance at one spot per second, to the spot of a Visit it makes by itself, each as likely, never the one where it stands. It shows that Visit's Pose for its time, then roams on with a run. It never eats, drinks or sleeps by itself.
+- Feed and Water: an accepted Feed or Water sends the Buddy from where it is drawn to the eat or drink spot, whatever its Mood, and it eats there for 4 s or drinks for 3 s, with the Reaction's Badge and message as before. The effect on the Needs is immediate. Where it cannot go, because the panel is tall, Reduced motion is on, the window is not active or the yard has no such spot, the Reaction plays where it is.
 - Sleep: while asleep, the Buddy runs from where it is drawn to the bed and lies on it in the sleep Pose until Wake. With no bed in the yard it sleeps where it is. Lying on its bed, it stays there when the window goes inactive, settings opens or Reduced motion goes on. Woken, it sits on that spot.
 - After a reload, a sleeping Buddy that has not moved yet goes to its bed as soon as the yard has one, with no run, whatever the panel's state. It glides there from spot 0 in 200 ms, or moves there at once with Reduced motion on.
-- Going to bed, going to the bowl and eating carry on through a Mood that is not Content or Busy, but only while the Buddy may move: the panel is wide and shows the Buddy, Reduced motion is off and the window is active. Otherwise it settles as above, and a sleeping Buddy that settles on its bed's spot lies on the bed at once.
+- Going to bed, going to a bowl, eating and drinking carry on through a Mood that is not Content or Busy, but only while the Buddy may move: the panel is wide and shows the Buddy, Reduced motion is off and the window is active. Otherwise it settles as above, and a sleeping Buddy that settles on its bed's spot lies on the bed at once.
 - A Visit, or a run to one, whose thing no longer stands at that spot after a resize ends as a sit inside the yard.
 - No Visit writes to the shared key. A trip to the litter box is only for show.
 
@@ -210,13 +213,14 @@ interface BuddyState {
   buddy: {
     name: string;
     fullness: number;   // 0–100, fractional
+    hydration: number;  // 0–100, fractional
     happiness: number;  // 0–100, fractional
     energy: number;     // 0–100, fractional
     cleanliness: number; // 0–100, fractional
     xp: number;         // nonnegative integer
     sleeping: boolean;
     lastUpdatedAt: number; // time anchor
-    lastActionAt: Partial<Record<'pet' | 'feed' | 'play' | 'clean', number>>;
+    lastActionAt: Partial<Record<'pet' | 'feed' | 'water' | 'play' | 'clean', number>>;
   };
   settings: {
     agentSync: boolean;     // default true
@@ -275,8 +279,8 @@ herdr-buddy/
 
 - `lib/` never imports `herdr`, so `node --test` runs it as is, with no `package.json`. Run it with no path. It finds `tests/*.test.mjs` by name, and Node 25 reads `node --test tests/` as a module path and fails.
 - Every pure function in `model.js` and `engine.js` takes an explicit `now`: `createInitialState(now)`, `normalizeState(raw, now)`, `advanceTime(state, now)`, `tick(state, now)`, `setFreezeTime(state, on, now)`, `applyAction(state, action, now)`, `needsChanged(a, b)` and `deriveMood(state, reaction, agentStatus)`.
-- `roam.js` reads no clock. A roam is `{ kind, at, from, steps, visit? }`: `kind` is `"sit"`, `"run"`, `"groom"` or `"visit"`, `at` is the spot the Buddy is at or runs to, `from` is the spot a run started at, `steps` counts the ticks left, and `visit` is the `VISITS` key of a Visit and of the run that ends in it. `ROAM_START` is a one-tick sit at spot 0. `furnish(cells)` places the room's things, for the drawing and for the Visits alike, and `spotOf(visit, cells)` is where the Buddy stands for a Visit, or `null`. `stepRoam(roam, cells, random)` advances one tick, where `cells` is the highest spot and `random` is `Math.random` or a seeded stand-in. When nothing a person sees changes, it lowers `steps` in place and returns the same object, so `main.js` re-renders only for a new one. `settleRoam(roam, ms, cells)` turns a run into a sit at the spot nearest where it is drawn `ms` after it began, and a groom or a Visit into a sit on its spot, never past `cells`. A sit already in range comes back as the same object. `sendRoam(roam, visit, ms, cells)` settles the roam and sets off from there for a Visit: an accepted Care action calls it with its Visit from `CARE_VISITS` in `constants.js`, `"eat"` for Feed and `"sleep"` for Sleep. `guideRoam(roam, { cells, ms, asleep, canMove, moodRoams })` is the one decision each render makes: go on, hold on the bed, start for the bed, or settle. `canMove` says the Buddy may move and `moodRoams` that its Mood roams. It returns `{ roam, roams }`, the roam to draw and whether the roam tick steps it, so `render` and the tick read the same answer.
-- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }`. Pet, Feed, Play and Clean check `asleep`, `full`, `tooTired`, `clean` and `cooldown` in that order, and Sleep and Wake give `alreadyAsleep` or `alreadyAwake`. The cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed, Play or Clean and `null` otherwise.
+- `roam.js` reads no clock. A roam is `{ kind, at, from, steps, visit? }`: `kind` is `"sit"`, `"run"`, `"groom"` or `"visit"`, `at` is the spot the Buddy is at or runs to, `from` is the spot a run started at, `steps` counts the ticks left, and `visit` is the `VISITS` key of a Visit and of the run that ends in it. `ROAM_START` is a one-tick sit at spot 0. `furnish(cells)` places the room's things, for the drawing and for the Visits alike, and `spotOf(visit, cells)` is where the Buddy stands for a Visit, or `null`. `stepRoam(roam, cells, random)` advances one tick, where `cells` is the highest spot and `random` is `Math.random` or a seeded stand-in. When nothing a person sees changes, it lowers `steps` in place and returns the same object, so `main.js` re-renders only for a new one. `settleRoam(roam, ms, cells)` turns a run into a sit at the spot nearest where it is drawn `ms` after it began, and a groom or a Visit into a sit on its spot, never past `cells`. A sit already in range comes back as the same object. `sendRoam(roam, visit, ms, cells)` settles the roam and sets off from there for a Visit: an accepted Care action calls it with its Visit from `CARE_VISITS` in `constants.js`, `"eat"` for Feed, `"drink"` for Water and `"sleep"` for Sleep. `guideRoam(roam, { cells, ms, asleep, canMove, moodRoams })` is the one decision each render makes: go on, hold on the bed, start for the bed, or settle. `canMove` says the Buddy may move and `moodRoams` that its Mood roams. It returns `{ roam, roams }`, the roam to draw and whether the roam tick steps it, so `render` and the tick read the same answer.
+- `applyAction` returns `{ state, accepted, reason, reaction, leveledUp }` and never mutates its input. `reason` is `null` when accepted, otherwise `{ code }`. Pet, Feed, Water, Play and Clean check `asleep`, `full`, `quenched`, `tooTired`, `clean` and `cooldown` in that order, and Sleep and Wake give `alreadyAsleep` or `alreadyAwake`. The cooldown code adds `secondsLeft`. `reaction` is the action key for an accepted Pet, Feed, Water, Play or Clean and `null` otherwise.
 - `tick` returns the state to write, or `null` when the minute timer should write nothing.
 - `main.js` reads and writes shared state synchronously, with no await between the read and the `setShared`.
 
@@ -284,7 +288,7 @@ herdr-buddy/
 
 - No network, no `exec`/`hc`, no terminal access and no telemetry. The only command the mod runs is `layout.toggle` on its own blocks, from the key. All art is original, generated in the repo by `scripts/art.mjs`.
 - The only file write is the host-managed shared key. Never store credentials, prompts, output or project paths.
-- There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy is moving in the yard, and re-renders only when a run, a pause or a Visit starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 9 min on average while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
+- There are two repeating timers and a one-shot. The 60 s data timer does nothing when the window isn't visible. The 1 s roam tick does nothing unless the Buddy is moving in the yard, and re-renders only when a run, a pause or a Visit starts. A 2 s one-shot clears each message. Writes happen on care actions and setting changes, about every 7 min on average while visible and awake, and every 2 min while asleep and recovering energy. All motion is native: the GIFs, which play only while the window is active, and one `left` transition while the Buddy roams.
 - README records one measurement: Activity Monitor CPU over 5 idle minutes with the mod on and off, plus the app version and hardware. It claims no numeric target.
 
 ## 10. Tests and acceptance
@@ -301,7 +305,7 @@ herdr-buddy/
 | T08 UI | Light and dark themes, the 160 px strip and tall panels 200 and 360 px wide, reduced motion showing the stills, settings in both shapes, rename validation and two-step reset, checked in the running app; focus is never stolen. |
 | T09 Recovery | Malformed fields, a non-object value and an empty key all load without a crash and are written once at `init`; nothing is written during `herdr-app check`. |
 | T10 Resource | No fast redraw timer. The 1 s roam tick re-renders only when a run, a pause or a Visit starts. No network or exec. The idle measurement is recorded in README. |
-| T11 Roaming | The Buddy roams only when all five conditions in §5 hold. A run covers 1–5 spots at one spot per second and faces its way. A pause is a 4 s groom about one time in three, otherwise a 1–3 s sit. About one new run in four is a trip, of any length, to drink, perch, scratch or the litter box, where the Buddy shows that Visit's Pose drawn up by its lift for its time, then runs on. Feed sends it to the food bowl's spot to eat for 4 s in any Mood, or plays the Reaction in place where it cannot go. Asleep, it runs to its bed and lies there until Wake, through an inactive window, settings or Reduced motion; with no bed it sleeps in place; after a reload it glides onto its bed with no run. A Visit whose thing moves in a resize ends as a sit. Whatever else stops a run, the Buddy sits at the nearest spot in its Mood's Pose and later runs on from there. Clicking a running Buddy is Pet. A narrowing yard pulls the Buddy inside. Roaming writes nothing. In the running app, the walk GIF advances while the Pose moves. |
+| T11 Roaming | The Buddy roams only when all five conditions in §5 hold. A run covers 1–5 spots at one spot per second and faces its way. A pause is a 4 s groom about one time in three, otherwise a 1–3 s sit. About one new run in four is a trip, of any length, to perch, scratch or the litter box, where the Buddy shows that Visit's Pose drawn up by its lift for its time, then runs on. Feed sends it to the food bowl's spot to eat for 4 s in any Mood, and Water to the water bowl's spot to drink for 3 s, or each plays the Reaction in place where it cannot go. Asleep, it runs to its bed and lies there until Wake, through an inactive window, settings or Reduced motion; with no bed it sleeps in place; after a reload it glides onto its bed with no run. A Visit whose thing moves in a resize ends as a sit. Whatever else stops a run, the Buddy sits at the nearest spot in its Mood's Pose and later runs on from there. Clicking a running Buddy is Pet. A narrowing yard pulls the Buddy inside. Roaming writes nothing. In the running app, the walk GIF advances while the Pose moves. |
 | T12 Art | The committed assets equal `scripts/art.mjs` output. Every Mood Pose has a GIF and a still; walk, groom, eat, drink and perch have none. Every GIF is 320×320, loops forever through its timeline in at most 24 frames of at least 60 ms each, and clears each frame before the next (disposal 2). Each still is the first frame of its GIF. A run's spot, a groom, and each Visit in a Pose of its own last whole loops of their GIFs. walk-left mirrors walk-right and drink mirrors eat. The room's stills stand on the bottom row and share no color with the Pose's. |
 | T13 Key | Opened as an overlay, a copy toggles every Buddy block, closes itself, writes nothing and starts no timer; a docked copy runs no command. In the running app, `mod.open` hides a shown panel and shows a hidden one, leaves no overlay open and keeps `focused_pane`. |
 

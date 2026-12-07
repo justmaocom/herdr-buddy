@@ -1,7 +1,7 @@
 import { ACTIONS, AWAY_CAP_MS, DIRTY_HAPPINESS_PER_MINUTE, LOW_NEED, MINUTE_MS, NEED_MAX, NEED_MIN, RATES_PER_MINUTE } from "./constants.js";
 import { levelOf } from "./model.js";
 
-export const NEEDS = ["fullness", "happiness", "energy", "cleanliness"];
+export const NEEDS = ["fullness", "hydration", "happiness", "energy", "cleanliness"];
 const clamp = (v) => Math.min(NEED_MAX, Math.max(NEED_MIN, v));
 
 // Split where cleanliness reaches LOW_NEED, so the drag is the same however the elapsed time is cut up.
@@ -56,9 +56,10 @@ export function applyAction(state, action, now) {
     return accept({ ...buddy, sleeping }, null, false);
   }
 
-  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
+  const { cooldownMs, effect, xp, maxFullness = NEED_MAX, maxHydration = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
   if (buddy.sleeping && !whileAsleep) return reject("asleep");
   if (buddy.fullness > maxFullness) return reject("full");
+  if (buddy.hydration > maxHydration) return reject("quenched");
   if (buddy.energy < minEnergy) return reject("tooTired");
   if (buddy.cleanliness > maxCleanliness) return reject("clean");
   const elapsed = now - (buddy.lastActionAt[action] ?? -Infinity);
@@ -76,6 +77,7 @@ export function deriveMood(state, reaction, agentStatus) {
   if (buddy.sleeping) return { mood: "asleep", pose: "sleep", badge: "sleep" };
   if (reaction) return { mood: "reacting", pose: "happy", badge: reaction };
   if (buddy.fullness <= LOW_NEED) return { mood: "hungry", pose: "sad", badge: "fullness" };
+  if (buddy.hydration <= LOW_NEED) return { mood: "thirsty", pose: "sad", badge: "hydration" };
   if (buddy.energy <= LOW_NEED) return { mood: "tired", pose: "sad", badge: "energy" };
   // Above Sad: the dirty box drags happiness down, and Clean fixes the cause.
   if (buddy.cleanliness <= LOW_NEED) return { mood: "dirty", pose: "sad", badge: "cleanliness" };
