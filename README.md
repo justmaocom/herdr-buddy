@@ -45,7 +45,7 @@ Herdr docks a mod folder only once and records it in `seen.json`. A panel that v
 
 ## Use it
 
-Six buttons care for the cat. A click on the cat is the same as **Pet**. In the bottom strip you can also pick the cat up: press on it and drag, and it hangs by its scruff from the pointer. Let go and it drops to the floor at the nearest spot, then roams on.
+Six buttons care for the cat. A click on the cat is the same as **Pet**. In the bottom strip you can also pick the cat up: press on it and drag, and it hangs long and limp by its scruff from the pointer. Let go and it drops to the floor at the nearest spot, then roams on.
 
 | Button | Effect | Cooldown |
 | --- | --- | --- |

@@ -70,7 +70,7 @@ The Mood when nothing else applies.
 _Avoid_: idle (that is an Agent status)
 
 **Pose**:
-The drawing of the Buddy that is shown: an animated drawing that loops through its frames. The four Mood Poses (idle, happy, sleep and sad) each also have a still of their first frame, shown while Reduced motion is on. So does the held Pose, the Buddy dangling by its scruff while a person holds it up. The walk and groom Poses, and the eat, drink and perch Poses of its Visits, show only while the Buddy moves in the yard and have no still.
+The drawing of the Buddy that is shown: an animated drawing that loops through its frames. The four Mood Poses (idle, happy, sleep and sad) each also have a still of their first frame, shown while Reduced motion is on. So does the held Pose, the Buddy hanging long and limp from its scruff while a person holds it up. The walk and groom Poses, and the eat, drink and perch Poses of its Visits, show only while the Buddy moves in the yard and have no still.
 _Avoid_: sprite, frame (one picture inside a Pose), art state
 
 **Badge**:
@@ -96,7 +96,7 @@ A trip to a thing in the yard and what the Buddy does there: it perches on the c
 _Avoid_: errand, activity, task
 
 **Pick up**:
-What a person does by pressing on the Buddy in the yard and dragging it: the Buddy hangs by its scruff from the pointer in the held Pose and follows it along the yard, and it does not roam. Letting go drops it onto the nearest spot, where it falls to the floor and roams on. A press let go without dragging is a click, so Pet. Nothing about it is stored.
+What a person does by pressing on the Buddy in the yard and dragging it: the Buddy hangs long and limp by its scruff from the pointer in the held Pose and follows it along the yard, and it does not roam. Letting go drops it onto the nearest spot, where it falls to the floor and roams on. A press let go without dragging is a click, so Pet. Nothing about it is stored.
 _Avoid_: drag (alone), carry, lift (that is how far a Visit draws the Pose up)
 
 **Yard**:
