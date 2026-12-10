@@ -71,6 +71,8 @@ export function settleRoam(roam, ms, cells) {
   return roam.kind === "sit" && at === roam.at ? roam : sit(at);
 }
 
+export const dropRoam = (at, cells) => sit(Math.min(Math.max(at, 0), cells));
+
 export function sendRoam(roam, visit, ms, cells) {
   const stop = settleRoam(roam, ms, cells);
   const to = spotOf(visit, cells);

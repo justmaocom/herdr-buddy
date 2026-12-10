@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VISITS } from "../mods/herdr-buddy/lib/constants.js";
-import { ROAM_START, furnish, guideRoam, settleRoam, stepRoam } from "../mods/herdr-buddy/lib/roam.js";
+import { ROAM_START, dropRoam, furnish, guideRoam, settleRoam, stepRoam } from "../mods/herdr-buddy/lib/roam.js";
 
 // The given values in turn, then the last one forever.
 const script = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
@@ -134,6 +134,14 @@ test("settling a sit keeps it, settling a groom or a Visit sits on the same spot
   assert.deepEqual(settleRoam({ kind: "visit", at: 8, from: 8, steps: 4, visit: "perch" }, 2000, 9), { kind: "sit", at: 8, from: 8, steps: 1 });
   const stopped = settleRoam({ kind: "run", at: 5, from: 0, steps: 5 }, 2200, 9);
   assert.deepEqual(seen(stepRoam(stopped, 9, script(0.999999))), { kind: "run", at: 7, from: 2 });
+});
+
+test("a drop sits on its spot, or on the yard's nearest end, and runs on from there", () => {
+  // -0 is what Math.round gives just left of spot 0.
+  for (const [at, cells, sits] of [[3, 9, 3], [0, 9, 0], [-0, 9, 0], [-1, 9, 0], [9, 9, 9], [12, 9, 9], [2, 0, 0]]) {
+    assert.deepEqual(dropRoam(at, cells), { kind: "sit", at: sits, from: sits, steps: 1 }, `${at} in 0..${cells}`);
+  }
+  assert.deepEqual(seen(stepRoam(dropRoam(4, 9), 9, script(NO_TRIP, 0))), { kind: "run", at: 0, from: 4 });
 });
 
 test("after the yard shrinks, the next value is inside the new range and the roam goes on inside it", () => {
