@@ -154,13 +154,11 @@ const texts = (x) => (typeof x === "object" ? x.kids.flatMap(texts) : x === "" ?
 const byId = (tree, id) => nodes(tree).find((n) => n.calls.some(([m, v]) => m === "id" && v === id));
 const arg = (node, method) => node.calls.find(([m]) => m === method)?.[1];
 const calls = (tree, method) => nodes(tree).flatMap((n) => n.calls.filter(([m]) => m === method));
-// The handler of a method that takes a mouse button first, such as on_mouse_down("left", fn).
 const onButton = (node, method, button) => node.calls.find(([m, b]) => m === method && b === button)?.[2];
 
-// The pointer x, y logical px into the strip's yard, as the host reports it: in window px, with the yard's box 16 px from the
-// window's left edge and 600 px down.
+const YARD_IN_WINDOW = { x: 16, y: 600 };
 const pointer = (x, y) => ({
-  position: { x: (16 + x) * host.zoom, y: (600 + y) * host.zoom },
+  position: { x: (YARD_IN_WINDOW.x + x) * host.zoom, y: (YARD_IN_WINDOW.y + y) * host.zoom },
   local_position: { x: x * host.zoom, y: y * host.zoom },
 });
 
@@ -209,14 +207,12 @@ function open(size, yardWidth) {
     },
     render: () => view.render(cx),
     click: (id) => arg(byId(view.render(cx), id), "on_click")({}, cx),
-    // A left press on the Buddy, then moves and a left release anywhere in the window, which the yard observes.
-    // A move with no button held passes null. Each returns the cx it handed over, which shares this panel's timers.
     press: (x, y, at = makeCx(timers, tasks)) => {
       onButton(byId(view.render(cx), "pose"), "on_mouse_down", "left")({ button: "left", click_count: 1, ...pointer(x, y) }, at);
       return at;
     },
-    move: (x, y, held = "left", at = makeCx(timers, tasks)) => {
-      arg(byId(view.render(cx), "yard"), "on_window_mouse_move")({ ...pointer(x, y), ...(held && { pressed_button: held }) }, at);
+    move: (x, y, button = "left", at = makeCx(timers, tasks)) => {
+      arg(byId(view.render(cx), "yard"), "on_window_mouse_move")({ ...pointer(x, y), ...(button && { pressed_button: button }) }, at);
       return at;
     },
     release: (x, y, at = makeCx(timers, tasks)) => {
@@ -1441,8 +1437,6 @@ test("a Visit whose thing no longer stands there after a resize ends as a sit in
   assert.deepEqual(see(q.render()), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) });
 });
 
-// What a person sees of the Buddy while it may be held: its file, where it hangs in the yard in logical px, any Visit lift,
-// the cursor over it, and how its place moves: [property, policy] per transition.
 const hold = (tree) => {
   const pose = byId(tree, "pose");
   return {
@@ -1467,8 +1461,7 @@ test("dragging the Buddy over 4 px picks it up by the scruff: it hangs at the ya
   assert.equal(p.move(69, 80).notified, 1, "5 px from the press");
   assert.deepEqual(hold(p.render()), { ...HELD, left: 21 });
   assert.ok(existsSync(new URL(`../${POSE("held")}`, import.meta.url)));
-  // The yard's six spots end at 768 px, so the 96 px Buddy's left edge stops at 672.
-  for (const [x, left] of [[300, 252], [700, 652], [740, 672], [2000, 672], [48, 0], [-200, 0]]) {
+  for (const [x, left] of [[300, 252], [700, 652], [740, YARD - 96], [2000, YARD - 96], [48, 0], [-200, 0]]) {
     p.move(x, 20);
     assert.deepEqual(hold(p.render()), { ...HELD, left }, `pointer at ${x} px`);
   }
@@ -1497,7 +1490,6 @@ test("let go, a held Buddy drops onto the spot nearest where it hangs, inside th
     assert.deepEqual(stage(tree).lines, ["Mochi", "Content", "Lv 1 · 0 XP"], `let go at ${x} px`);
     assert.deepEqual([host.writes, p.tasks], [[], []], `let go at ${x} px`);
     if (at !== 2) continue;
-    // The roam tick starts again at the drop, so the Buddy sits a whole second there, then runs on from that spot.
     assert.deepEqual(seeAt(t, p, 1000), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE }, `let go at ${x} px`);
     assert.deepEqual(seeAt(t, p, 1400), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) }, `let go at ${x} px`);
   }

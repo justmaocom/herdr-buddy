@@ -700,8 +700,6 @@ nn
       { parts: ["lap"], shift: DIP, ms: 150 },
     ],
   },
-  // Held up by the scruff, facing the viewer: the sitting head one column right, under the fur pinched up from its nape,
-  // the front paws hanging, the hind legs drawn up and the tail curled under. x = 16 is the pinch, where the pointer holds it.
   held: {
     base: `
 ...............oo...............
@@ -752,7 +750,6 @@ wwww______wwww
 ..owpwo
 oowppwo
 ` },
-      // The tail's tip flicks out straight.
       tailOut: { x: 14, y: 28, rows: `
 ______.....
 ottooooooo.

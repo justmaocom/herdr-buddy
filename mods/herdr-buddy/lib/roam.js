@@ -71,7 +71,6 @@ export function settleRoam(roam, ms, cells) {
   return roam.kind === "sit" && at === roam.at ? roam : sit(at);
 }
 
-// A Buddy let go over spot `at` sits there, or on the yard's nearest end.
 export const dropRoam = (at, cells) => sit(Math.min(Math.max(at, 0), cells));
 
 export function sendRoam(roam, visit, ms, cells) {

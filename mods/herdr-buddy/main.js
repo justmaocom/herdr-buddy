@@ -45,10 +45,8 @@ const LINE = "20px";
 const MESSAGE_MS = 2000;
 // A Buddy stopped mid-run glides to its spot this fast instead of jumping.
 const GLIDE_MS = 200;
-// A held Buddy trails the pointer by this much, and a dropped one falls to the floor in about a real cat's short drop.
 const FOLLOW_MS = 50;
 const FALL_MS = 140;
-// A press on the Buddy picks it up once the pointer moves farther than this, in logical px; a press that moves less is a click.
 const DRAG_PX = 4;
 
 // Equal as stored, whatever the key order: applyAction appends lastActionAt keys in click order.
@@ -144,8 +142,6 @@ export default class Buddy extends View {
     this.roams = false;
     this.roamSince = 0;
     this.cells = 0;
-    // null: no press on the Buddy. { from }: pressed at `from` (window px), not yet dragged.
-    // { left }: held up by the scruff, its left edge `left` logical px into the yard.
     this.grab = null;
     if (checking()) return;
     // The key runs mod.open, which starts a copy as an overlay even while the panel is hidden, where a mod command reaches no copy.
@@ -215,11 +211,10 @@ export default class Buddy extends View {
     cx.notify();
   }
 
-  // Ends a press on the Buddy. One held up drops onto the nearest spot and roams on from there a tick later.
   letGo(side, body, cx) {
     const { grab } = this;
     this.grab = null;
-    if (!grab || grab.from) return;
+    if (grab?.kind !== "held") return;
     this.steer(dropRoam(Math.round((grab.left - (side - body) / 2) / side), this.cells));
     this.restartRoamTick(cx);
     cx.notify();
@@ -296,8 +291,7 @@ export default class Buddy extends View {
       // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
       moodRoams: look.mood === "content" || look.mood === "busy",
     });
-    // Only the yard holds a Buddy up, and one held up does not roam.
-    const held = wide && this.grab?.left !== undefined;
+    const held = wide && this.grab?.kind === "held";
     this.roams = next.roams && !held;
     this.steer(next.roam);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, held, agentStatus, look);
@@ -372,25 +366,24 @@ export default class Buddy extends View {
               this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
               cx.notify();
             })
-            // Every pointer move in the window, terminals included, lands here, and a notify redraws the window.
+            // Every pointer move in the window, terminals included, lands here, and a notify redraws the whole window.
             .on_window_mouse_move((e, cx) => {
               if (!this.grab) return;
-              // A release outside the window arrives as a move with no left button.
+              // A release outside the window sends no up event, only a later move with no left button.
               if (e.pressed_button !== "left") {
                 this.letGo(side, body, cx);
                 return;
               }
               const { zoom } = settings();
-              const { from } = this.grab;
-              if (from && Math.hypot(e.position.x - from.x, e.position.y - from.y) / zoom <= DRAG_PX) return;
-              // The scruff, the Pose's center, under the pointer, and the Buddy inside the yard's whole spots.
+              const { kind, from } = this.grab;
+              if (kind === "pressed" && Math.hypot(e.position.x - from.x, e.position.y - from.y) / zoom <= DRAG_PX) return;
               const left = Math.min(Math.max(e.local_position.x / zoom - body / 2, 0), (this.cells + 1) * side - body);
               if (left === this.grab.left) return;
-              this.grab = { left };
+              this.grab = { kind: "held", left };
               cx.notify();
             })
             .on_window_mouse_up("left", (_e, cx) => {
-              const clicked = this.grab?.from;
+              const clicked = this.grab?.kind === "pressed";
               this.letGo(side, body, cx);
               if (clicked) this.press("pet", cx);
             })
@@ -402,14 +395,12 @@ export default class Buddy extends View {
             .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().top(0).left(spot * side)))
             .child(
               figure
-                // A press that moves picks the Buddy up; one let go first is a click, so Pet.
                 .on_mouse_down("left", (e) => {
-                  this.grab = { from: e.position };
+                  this.grab = { kind: "pressed", from: e.position };
                 })
                 .when(held, (el) => el.cursor_grabbing())
                 .when(!held, (el) => el.cursor_grab())
                 .absolute()
-                // Held up, it hangs at the yard's top: the strip has no headroom for it to follow the pointer up and down.
                 .top(held ? 0 : side - body)
                 .left(held ? this.grab.left : at * side + inset)
                 // A run covers one spot per tick.
