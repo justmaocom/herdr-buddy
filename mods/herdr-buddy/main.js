@@ -4,7 +4,7 @@ import { checking, closeOverlay, layout, props, run, settings, setShared, shared
 import { CARE_VISITS, LOW_NEED, MINUTE_MS, POSE_GRID, ROAM_TICK_MS, VISITS } from "./lib/constants.js";
 import { NEEDS, advanceTime, applyAction, deriveMood, setFreezeTime, tick } from "./lib/engine.js";
 import { createInitialState, levelOf, normalizeState, validateName } from "./lib/model.js";
-import { ROAM_START, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
+import { ROAM_START, dropRoam, furnish, guideRoam, sendRoam, stepRoam } from "./lib/roam.js";
 import {
   ACTION_LABELS,
   AGENT_STATUS_LINES,
@@ -45,6 +45,11 @@ const LINE = "20px";
 const MESSAGE_MS = 2000;
 // A Buddy stopped mid-run glides to its spot this fast instead of jumping.
 const GLIDE_MS = 200;
+// A held Buddy trails the pointer by this much, and a dropped one falls to the floor in about a real cat's short drop.
+const FOLLOW_MS = 50;
+const FALL_MS = 140;
+// A press on the Buddy picks it up once the pointer moves farther than this, in logical px; a press that moves less is a click.
+const DRAG_PX = 4;
 
 // Equal as stored, whatever the key order: applyAction appends lastActionAt keys in click order.
 const same = (a, b) =>
@@ -139,6 +144,9 @@ export default class Buddy extends View {
     this.roams = false;
     this.roamSince = 0;
     this.cells = 0;
+    // null: no press on the Buddy. { from }: pressed at `from` (window px), not yet dragged.
+    // { left }: held up by the scruff, its left edge `left` logical px into the yard.
+    this.grab = null;
     if (checking()) return;
     // The key runs mod.open, which starts a copy as an overlay even while the panel is hidden, where a mod command reaches no copy.
     // That copy hides or shows the panel and closes itself.
@@ -204,6 +212,16 @@ export default class Buddy extends View {
           cx.notify();
         })
       : null;
+    cx.notify();
+  }
+
+  // Ends a press on the Buddy. One held up drops onto the nearest spot and roams on from there a tick later.
+  letGo(side, body, cx) {
+    const { grab } = this;
+    this.grab = null;
+    if (!grab || grab.from) return;
+    this.steer(dropRoam(Math.round((grab.left - (side - body) / 2) / side), this.cells));
+    this.restartRoamTick(cx);
     cx.notify();
   }
 
@@ -278,9 +296,11 @@ export default class Buddy extends View {
       // Busy roams too: with coding agents at work most of the day, a Buddy that only roamed when Content would mostly sit.
       moodRoams: look.mood === "content" || look.mood === "busy",
     });
-    this.roams = next.roams;
+    // Only the yard holds a Buddy up, and one held up does not roam.
+    const held = wide && this.grab?.left !== undefined;
+    this.roams = next.roams && !held;
     this.steer(next.roam);
-    const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, agentStatus, look);
+    const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, held, agentStatus, look);
     return v_flex()
       .id("root")
       .size_full()
@@ -318,14 +338,14 @@ export default class Buddy extends View {
       );
   }
 
-  panelBody(t, shown, wide, side, agentStatus, { mood, pose, badge }) {
+  panelBody(t, shown, wide, side, held, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
     const care = ["pet", "feed", "water", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
-    const drawn = kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
-    const lift = wide && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
+    const drawn = held ? "held" : kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
+    const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     // In the yard the Buddy is drawn at about 3/4 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
     const body = wide ? Math.max(1, Math.round((side * 3) / 4 / POSE_GRID)) * POSE_GRID : side;
     // It stands on its spot's floor, centered, or against the thing a Visit beside it reaches for.
@@ -333,8 +353,6 @@ export default class Buddy extends View {
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
-      .cursor_pointer()
-      .on_click((_e, cx) => this.press("pet", cx))
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
       .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(body).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
@@ -354,6 +372,28 @@ export default class Buddy extends View {
               this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
               cx.notify();
             })
+            // Every pointer move in the window, terminals included, lands here, and a notify redraws the window.
+            .on_window_mouse_move((e, cx) => {
+              if (!this.grab) return;
+              // A release outside the window arrives as a move with no left button.
+              if (e.pressed_button !== "left") {
+                this.letGo(side, body, cx);
+                return;
+              }
+              const { zoom } = settings();
+              const { from } = this.grab;
+              if (from && Math.hypot(e.position.x - from.x, e.position.y - from.y) / zoom <= DRAG_PX) return;
+              // The scruff, the Pose's center, under the pointer, and the Buddy inside the yard's whole spots.
+              const left = Math.min(Math.max(e.local_position.x / zoom - body / 2, 0), (this.cells + 1) * side - body);
+              if (left === this.grab.left) return;
+              this.grab = { left };
+              cx.notify();
+            })
+            .on_window_mouse_up("left", (_e, cx) => {
+              const clicked = this.grab?.from;
+              this.letGo(side, body, cx);
+              if (clicked) this.press("pet", cx);
+            })
             .bg(tint(t.surface, WARM, 0.12))
             .child(band(side / POSE_GRID, 25, 1, tint(t.surface, WOOD, 0.75)))
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
@@ -362,16 +402,29 @@ export default class Buddy extends View {
             .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().top(0).left(spot * side)))
             .child(
               figure
+                // A press that moves picks the Buddy up; one let go first is a click, so Pet.
+                .on_mouse_down("left", (e) => {
+                  this.grab = { from: e.position };
+                })
+                .when(held, (el) => el.cursor_grabbing())
+                .when(!held, (el) => el.cursor_grab())
                 .absolute()
-                .top(side - body)
-                .left(at * side + inset)
+                // Held up, it hangs at the yard's top: the strip has no headroom for it to follow the pointer up and down.
+                .top(held ? 0 : side - body)
+                .left(held ? this.grab.left : at * side + inset)
                 // A run covers one spot per tick.
                 // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
                 .when(!still, (el) =>
-                  el.transition("left", { duration: kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" }),
+                  el
+                    .transition("left", { duration: held ? FOLLOW_MS : kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" })
+                    .transition("top", { duration: FALL_MS, easing: "ease-in" }),
                 ),
             )
-        : figure.relative().flex_none(),
+        : figure
+            .relative()
+            .flex_none()
+            .cursor_pointer()
+            .on_click((_e, cx) => this.press("pet", cx)),
       block(wide, 192)
         .gap(2)
         .when(!wide, (el) => el.items_center())

@@ -154,6 +154,15 @@ const texts = (x) => (typeof x === "object" ? x.kids.flatMap(texts) : x === "" ?
 const byId = (tree, id) => nodes(tree).find((n) => n.calls.some(([m, v]) => m === "id" && v === id));
 const arg = (node, method) => node.calls.find(([m]) => m === method)?.[1];
 const calls = (tree, method) => nodes(tree).flatMap((n) => n.calls.filter(([m]) => m === method));
+// The handler of a method that takes a mouse button first, such as on_mouse_down("left", fn).
+const onButton = (node, method, button) => node.calls.find(([m, b]) => m === method && b === button)?.[2];
+
+// The pointer x, y logical px into the strip's yard, as the host reports it: in window px, with the yard's box 16 px from the
+// window's left edge and 600 px down.
+const pointer = (x, y) => ({
+  position: { x: (16 + x) * host.zoom, y: (600 + y) * host.zoom },
+  local_position: { x: x * host.zoom, y: y * host.zoom },
+});
 
 // The texts in order without the title and ⚙, which move with the panel's shape.
 const body = (tree) => texts(tree).filter((x) => !["Herdr Buddy", "Settings", "⚙"].includes(x));
@@ -200,6 +209,20 @@ function open(size, yardWidth) {
     },
     render: () => view.render(cx),
     click: (id) => arg(byId(view.render(cx), id), "on_click")({}, cx),
+    // A left press on the Buddy, then moves and a left release anywhere in the window, which the yard observes.
+    // A move with no button held passes null. Each returns the cx it handed over, which shares this panel's timers.
+    press: (x, y, at = makeCx(timers, tasks)) => {
+      onButton(byId(view.render(cx), "pose"), "on_mouse_down", "left")({ button: "left", click_count: 1, ...pointer(x, y) }, at);
+      return at;
+    },
+    move: (x, y, held = "left", at = makeCx(timers, tasks)) => {
+      arg(byId(view.render(cx), "yard"), "on_window_mouse_move")({ ...pointer(x, y), ...(held && { pressed_button: held }) }, at);
+      return at;
+    },
+    release: (x, y, at = makeCx(timers, tasks)) => {
+      onButton(byId(view.render(cx), "yard"), "on_window_mouse_up", "left")({ button: "left", click_count: 1, ...pointer(x, y) }, at);
+      return at;
+    },
     field,
     // A keystroke: the text changes, then the field reports the change. Each returns the cx it handed over.
     type: (text, at = makeCx()) => {
@@ -502,7 +525,7 @@ test("the Pose plays its .gif, and with Reduced motion shows the .svg still of t
   }
 });
 
-test("only the Pose moves, by a left transition in the strip with Reduced motion off; nothing loops, cycles, spins or springs", () => {
+test("only the Pose moves, by a left and a top transition in the strip with Reduced motion off; nothing loops, cycles, spins or springs", () => {
   for (const size of [undefined, TALL]) {
     for (const reducedMotion of [false, true]) {
       reset();
@@ -515,7 +538,7 @@ test("only the Pose moves, by a left transition in the strip with Reduced motion
       for (const tree of panels) {
         const glides = size === undefined && !reducedMotion;
         assert.deepEqual(moving(tree), glides ? [byId(tree, "pose")] : []);
-        assert.deepEqual(calls(tree, "transition").map(([, property]) => property), glides ? ["left"] : []);
+        assert.deepEqual(calls(tree, "transition").map(([, property]) => property), glides ? ["left", "top"] : []);
       }
       const trees = [...panels];
       for (const id of ["settings", "reset"]) {
@@ -532,15 +555,29 @@ test("only the Pose moves, by a left transition in the strip with Reduced motion
   }
 });
 
-test("clicking the Buddy is Pet: same store, message, Pose and Badge as the Pet button", () => {
-  const seen = ["pose", "pet"].map((id) => {
+test("a press on the Buddy let go within 4 px is Pet, as a click on a tall panel's Buddy is: same store, message, Pose and Badge as the Pet button", () => {
+  const ways = [
+    ["the Pet button", undefined, (p) => p.click("pet")],
+    ["a press let go where it was", undefined, (p) => {
+      p.press(64, 80);
+      p.release(64, 80);
+    }],
+    ["a press that moved 4 px before it was let go", undefined, (p) => {
+      p.press(64, 80);
+      p.move(68, 80);
+      p.move(64, 76);
+      p.release(64, 76);
+    }],
+    ["a click in a tall panel", TALL, (p) => p.click("pose")],
+  ];
+  const seen = ways.map(([, size, act]) => {
     reset();
-    const p = open();
+    const p = open(size, size ? null : YARD);
     host.writes = [];
-    p.click(id);
+    act(p);
     return { buddy: host.store[KEY].buddy, writes: host.writes.length, ...stage(p.render()) };
   });
-  assert.deepEqual(seen[0], seen[1]);
+  ways.forEach(([why], i) => assert.deepEqual(seen[i], seen[0], why));
   assert.equal(seen[0].writes, 1);
   assert.equal(seen[0].buddy.happiness, 85);
   assert.equal(seen[0].buddy.xp, 2);
@@ -1049,7 +1086,7 @@ test("a Busy Buddy roams like a Content one, under its Badge, and a run carries 
   assert.equal(stage(tree).badge, null);
 });
 
-test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts there, and roams on from there after", (t) => {
+test("a running Buddy pressed and let go is Pet: it stops at the nearest spot, reacts there, and roams on from there after", (t) => {
   t.mock.method(Math, "random", script(NO_TRIP, 0.999999, 0.5, 0));
   const p = open(undefined, YARD);
   t.mock.timers.setTime(T0 + 1000);
@@ -1058,7 +1095,8 @@ test("clicking a running Buddy is Pet: it stops at the nearest spot, reacts ther
   // 2.6 s into a 5 s run from spot 0, it is drawn nearest spot 3.
   t.mock.timers.setTime(T0 + 3600);
   host.writes = [];
-  p.click("pose");
+  p.press(397, 80);
+  p.release(397, 80);
   let tree = p.render();
   assert.deepEqual({ ...spot(tree), glide: glide(tree) }, { pose: POSE("happy"), at: 3, glide: GLIDE });
   assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 2 XP", "Mochi purrs ♥"]);
@@ -1401,4 +1439,124 @@ test("a Visit whose thing no longer stands there after a resize ends as a sit in
   assert.deepEqual(see(q.render()), { pose: POSE("sleep"), at: 2, lift: 0, glide: GLIDE });
   host.active = true;
   assert.deepEqual(see(q.render()), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) });
+});
+
+// What a person sees of the Buddy while it may be held: its file, where it hangs in the yard in logical px, any Visit lift,
+// the cursor over it, and how its place moves: [property, policy] per transition.
+const hold = (tree) => {
+  const pose = byId(tree, "pose");
+  return {
+    pose: poseImage(tree).arg,
+    top: arg(pose, "top"),
+    left: arg(pose, "left"),
+    lift: lift(tree),
+    cursor: pose.calls.find(([m]) => m.startsWith("cursor_"))[0],
+    motion: pose.calls.filter(([m]) => m === "transition").map(([, ...policy]) => policy),
+  };
+};
+const FOLLOW = ["left", { duration: 50, easing: "linear" }];
+const FALL = ["top", { duration: 140, easing: "ease-in" }];
+const HELD = { pose: POSE("held"), top: 0, lift: 0, cursor: "cursor_grabbing", motion: [FOLLOW, FALL] };
+
+test("dragging the Buddy over 4 px picks it up by the scruff: it hangs at the yard's top in the held Pose, its center under the pointer and inside the yard's spots, and does not roam", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const p = open(undefined, YARD);
+  host.writes = [];
+  assert.deepEqual(hold(p.render()), { pose: POSE("idle"), top: 32, left: 16, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] });
+  assert.equal(p.press(64, 80).notified, 0);
+  assert.equal(p.move(69, 80).notified, 1, "5 px from the press");
+  assert.deepEqual(hold(p.render()), { ...HELD, left: 21 });
+  assert.ok(existsSync(new URL(`../${POSE("held")}`, import.meta.url)));
+  // The yard's six spots end at 768 px, so the 96 px Buddy's left edge stops at 672.
+  for (const [x, left] of [[300, 252], [700, 652], [740, 672], [2000, 672], [48, 0], [-200, 0]]) {
+    p.move(x, 20);
+    assert.deepEqual(hold(p.render()), { ...HELD, left }, `pointer at ${x} px`);
+  }
+  assert.equal(p.move(10, 90).notified, 0, "still against the yard's left end");
+  for (let i = 1; i <= 5; i++) {
+    t.mock.timers.setTime(T0 + i * 1000);
+    assert.equal(p.tick(1000).notified, 0, `tick ${i}`);
+  }
+  assert.deepEqual(hold(p.render()), { ...HELD, left: 0 });
+  assert.equal(host.writes.length, 0);
+});
+
+test("let go, a held Buddy drops onto the spot nearest where it hangs, inside the yard, with no Pet and nothing written, and roams on a second later", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  for (const [x, at] of [[300, 2], [255, 1], [257, 2], [48, 0], [-200, 0], [2000, 5]]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    const p = open(undefined, YARD);
+    host.writes = [];
+    p.press(64, 80);
+    p.move(x, 20);
+    t.mock.timers.setTime(T0 + 400);
+    assert.equal(p.release(x, 20).notified, 1, `let go at ${x} px`);
+    const tree = p.render();
+    assert.deepEqual(hold(tree), { pose: POSE("idle"), top: 32, left: at * SIDE + 16, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] }, `let go at ${x} px`);
+    assert.deepEqual(stage(tree).lines, ["Mochi", "Content", "Lv 1 · 0 XP"], `let go at ${x} px`);
+    assert.deepEqual([host.writes, p.tasks], [[], []], `let go at ${x} px`);
+    if (at !== 2) continue;
+    // The roam tick starts again at the drop, so the Buddy sits a whole second there, then runs on from that spot.
+    assert.deepEqual(seeAt(t, p, 1000), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE }, `let go at ${x} px`);
+    assert.deepEqual(seeAt(t, p, 1400), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) }, `let go at ${x} px`);
+  }
+});
+
+test("a move with no left button ends the press, as a release outside the window does: a held Buddy drops, and one only pressed is let go with no Pet", () => {
+  const p = open(undefined, YARD);
+  host.writes = [];
+  p.press(64, 80);
+  p.move(300, 20);
+  assert.equal(p.move(300, 20, null).notified, 1);
+  assert.deepEqual(see(p.render()), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE });
+  assert.equal(p.release(300, 20).notified, 0, "a later release finds nothing held");
+  p.press(320, 80);
+  assert.equal(p.move(321, 80, null).notified, 0);
+  assert.equal(p.release(321, 80).notified, 0);
+  assert.equal(p.move(400, 80).notified, 0, "a later drag finds nothing pressed");
+  const tree = p.render();
+  assert.deepEqual(see(tree), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE });
+  assert.deepEqual(stage(tree).lines, ["Mochi", "Content", "Lv 1 · 0 XP"]);
+  assert.deepEqual([host.writes, p.tasks], [[], []]);
+});
+
+test("with nothing pressed on the Buddy, a pointer move or a release anywhere in the window changes nothing and redraws nothing", () => {
+  const p = open(undefined, YARD);
+  host.writes = [];
+  const before = see(p.render());
+  for (const button of ["left", "right", null]) assert.equal(p.move(300, 20, button).notified, 0, `${button} button`);
+  assert.equal(p.release(300, 20).notified, 0);
+  assert.deepEqual(see(p.render()), before);
+  assert.deepEqual([host.writes, p.tasks], [[], []]);
+});
+
+test("with Reduced motion on, the Buddy is still picked up and dropped, as the held still and with no transition", () => {
+  host.store[KEY] = stored({}, { reducedMotion: true });
+  const p = open(undefined, YARD);
+  p.press(64, 80);
+  p.move(300, 20);
+  assert.deepEqual(hold(p.render()), { ...HELD, pose: STILL("held"), left: 252, motion: [] });
+  assert.ok(existsSync(new URL(`../${STILL("held")}`, import.meta.url)));
+  p.release(300, 20);
+  assert.deepEqual(hold(p.render()), { pose: STILL("idle"), top: 32, left: 2 * SIDE + 16, lift: 0, cursor: "cursor_grab", motion: [] });
+});
+
+test("at zoom 2 the 4 px and the Buddy's place are read in logical px", () => {
+  host.zoom = 2;
+  const p = open(undefined, 2 * YARD);
+  p.press(64, 80);
+  assert.equal(p.move(68, 80).notified, 0, "4 logical px, 8 window px");
+  assert.equal(p.move(69, 80).notified, 1);
+  p.move(300, 20);
+  assert.equal(hold(p.render()).left, 252);
+  p.release(300, 20);
+  assert.equal(spot(p.render()).at, 2);
+});
+
+test("only the strip's Buddy is picked up: a tall panel's Buddy is clicked, under the pointer cursor, and the strip's has no click to Pet twice", () => {
+  const tall = byId(open(TALL).render(), "pose").calls.map(([m]) => m);
+  assert.ok(tall.includes("on_click") && tall.includes("cursor_pointer"));
+  assert.deepEqual(tall.filter((m) => /^on_(mouse|window)|^cursor_grab/.test(m)), []);
+  assert.equal(arg(byId(open().render(), "pose"), "on_click"), undefined);
 });
