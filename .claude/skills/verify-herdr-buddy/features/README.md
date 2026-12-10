@@ -32,7 +32,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 ## Features
 
 - [Docked panel](./panel-dock.md) covers the bottom strip showing the Pose, resizing its height, hiding and reopening it, and the ⌘⇧B key.
-- [Pose motion](./pose-motion.md) covers the Pose's animation, holding its frame in an inactive window, the sleep Pose, roaming the yard in the walk Pose, and Reduced motion.
+- [Pose motion](./pose-motion.md) covers the Pose's animation, holding its frame in an inactive window, the sleep Pose, roaming the yard in the walk Pose, picking the Buddy up and dropping it, and Reduced motion.
 - [Panel UI](./panel-ui.md) covers what the strip shows in its one row (the yard with the Pose and Badge, stage text, bars, buttons, ⚙), and the care actions with their messages.
 - [Persistence](./persistence.md) covers the stored Buddy: its first write, a hot reload, a layout switch, a restart, the minute tick and care-action writes.
 - [Settings](./settings.md) covers the settings view behind ⚙: its layout, the Name field and the keyboard, the three toggles with Freeze time's effect on the Needs, the two-step Reset, and keeping the name and settings through a reload. Click-driven.
