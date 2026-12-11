@@ -156,7 +156,7 @@ const arg = (node, method) => node.calls.find(([m]) => m === method)?.[1];
 const calls = (tree, method) => nodes(tree).flatMap((n) => n.calls.filter(([m]) => m === method));
 const onButton = (node, method, button) => node.calls.find(([m, b]) => m === method && b === button)?.[2];
 
-const YARD_IN_WINDOW = { x: 16, y: 600 };
+const YARD_IN_WINDOW = { x: 0, y: 600 };
 const pointer = (x, y) => ({
   position: { x: (YARD_IN_WINDOW.x + x) * host.zoom, y: (YARD_IN_WINDOW.y + y) * host.zoom },
   local_position: { x: x * host.zoom, y: y * host.zoom },
@@ -191,7 +191,7 @@ function open(size, yardWidth) {
   const view = new Buddy();
   view.init(undefined, cx);
   if (size) arg(byId(view.render(cx), "root"), "on_size_change")(size, makeCx());
-  const yard = (width) => arg(byId(view.render(cx), "yard"), "on_size_change")({ width, height: 128 }, makeCx());
+  const yard = (width) => arg(byId(view.render(cx), "yard"), "on_size_change")({ width, height: 160 }, makeCx());
   if (yardWidth) yard(yardWidth);
   const field = () => nodes(view.render(cx)).find((n) => n.kind === "Input").arg;
   return {
@@ -373,8 +373,8 @@ test("render writes nothing, even over a malformed value", () => {
 });
 
 const TALL = { width: 240, height: 600 };
-// The strip's spots are 128 px before any size report; a yard six spots wide has spots 0 to 5.
-const SIDE = 128;
+// The strip's spots are 160 px before any size report; a yard six spots wide has spots 0 to 5.
+const SIDE = 160;
 const YARD = 6 * SIDE;
 const BEDLESS_YARD = 4 * SIDE;
 const PANEL = [
@@ -384,12 +384,12 @@ const PANEL = [
   "No coding agents here",
 ];
 
-test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 96 px Pose in a 128 px yard", () => {
+test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 128 px Pose in a yard as tall as the strip", () => {
   for (const size of [undefined, { width: 1200, height: 160 }]) {
     const tree = open(size).render();
     assert.deepEqual(texts(tree), [...PANEL, "⚙"]);
-    assert.equal(arg(poseImage(tree), "size"), 96);
-    assert.equal(arg(byId(tree, "yard"), "h"), 128);
+    assert.equal(arg(poseImage(tree), "size"), 128);
+    assert.equal(arg(byId(tree, "yard"), "h"), 160);
     assert.ok(nodes(byId(tree, "yard")).includes(byId(tree, "pose")));
   }
 });
@@ -469,9 +469,9 @@ test("the room's wall and floor are the theme's surface tinted warm: dark in a d
   for (const [surface, dark] of [["#1e1e2e", true], ["#f7f5f2", false]]) {
     host.surface = surface;
     const yard = byId(open(undefined, YARD).render(), "yard");
-    // In rows of the room's grid, 4 px each in a 128 px yard: the baseboard, the floor, a board seam.
+    // As [first row, rows] of the room's grid, 5 px each in a 160 px yard, counted up from the yard's bottom: the baseboard, the floor, a board seam.
     const bands = yard.kids.filter((n) => n.kind === "div" && !arg(n, "id"));
-    assert.deepEqual(bands.map((n) => [arg(n, "top") / 4, arg(n, "h") / 4]), [[25, 1], [26, 6], [28, 1]]);
+    assert.deepEqual(bands.map((n) => [32 - (arg(n, "bottom") + arg(n, "h")) / 5, arg(n, "h") / 5]), [[25, 1], [26, 6], [28, 1]]);
     for (const color of [arg(yard, "bg"), ...bands.map((n) => arg(n, "bg"))]) {
       assert.match(color, /^#[0-9a-f]{6}$/);
       assert.notEqual(color, surface);
@@ -480,13 +480,14 @@ test("the room's wall and floor are the theme's surface tinted warm: dark in a d
   }
 });
 
-test("the side is the largest multiple of 32 px inside the padding, never under 32; a tall panel draws the Pose at the side, and the yard draws it at the multiple of 32 nearest 3/4 of the side", () => {
+test("the side is the largest multiple of 32 px in the strip's height or inside a tall panel's padding, never under 32; a tall panel draws the Pose at the side, and the yard, as tall as the strip, draws it at the multiple of 32 nearest 3/4 of the side", () => {
   for (const [width, height, zoom, side, pose, wide] of [
-    [2560, 200, 1, 160, 128, true],
-    [1200, 100, 1, 64, 64, true],
-    [1200, 128, 1, 96, 64, true],
+    [2560, 200, 1, 192, 160, true],
+    [2560, 183, 1, 160, 128, true],
+    [1200, 100, 1, 96, 64, true],
+    [1200, 128, 1, 128, 96, true],
     [800, 40, 1, 32, 32, true],
-    [2400, 320, 2, 128, 96, true],
+    [2400, 320, 2, 160, 128, true],
     [360, 900, 1, 320, 320, false],
     [200, 800, 1, 160, 160, false],
     [300, 300, 1, 256, 256, false],
@@ -496,7 +497,16 @@ test("the side is the largest multiple of 32 px inside the padding, never under 
     host.zoom = zoom;
     const tree = open({ width, height }).render();
     assert.equal(arg(poseImage(tree), "size"), pose, `${width}×${height} at zoom ${zoom}`);
-    if (wide) assert.equal(arg(byId(tree, "yard"), "h"), side, `${width}×${height} at zoom ${zoom}`);
+    if (wide) {
+      const yard = byId(tree, "yard");
+      // Flush with the strip's top, bottom and left edges, past the row's 16 px of padding, with the Buddy on its bottom and a 1 px divider on its right.
+      assert.deepEqual(
+        [arg(yard, "h"), arg(yard.kids.find((n) => n.kind === "image"), "size"), arg(byId(tree, "pose"), "top"), arg(yard, "ml"), arg(yard, "my"), arg(yard, "border_r")],
+        [height / zoom, side, height / zoom - pose, -16, -16, 1],
+        `${width}×${height} at zoom ${zoom}`,
+      );
+      assert.ok(yard.calls.some(([m]) => m === "border_color"));
+    }
     assert.equal(texts(tree)[0] !== "Herdr Buddy", wide, `${width}×${height} at zoom ${zoom}`);
   }
 });
@@ -1187,7 +1197,7 @@ test("the Buddy runs only over whole spots of the yard, measured in logical px, 
   assert.equal(spot(p.render()).at, 5);
   // Drawn at spot 3 when the yard narrows to spots 0 and 1.
   t.mock.timers.setTime(T0 + 3000);
-  p.yard(300);
+  p.yard(380);
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 1 });
 });
 
@@ -1245,7 +1255,7 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
   }
 });
 
-test("in the yard the 96 px Buddy stands on its spot's floor: centered, or against the bowl it eats or drinks from", (t) => {
+test("in the yard the 128 px Buddy stands on its spot's floor: centered, or against the bowl it eats or drinks from", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
   for (const [action, at, inset] of [["feed", 2, 32], ["water", 4, 0]]) {
@@ -1459,9 +1469,9 @@ test("dragging the Buddy over 4 px picks it up by the scruff: it hangs at the ya
   assert.deepEqual(hold(p.render()), { pose: POSE("idle"), top: 32, left: 16, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] });
   assert.equal(p.press(64, 80).notified, 0);
   assert.equal(p.move(69, 80).notified, 1, "5 px from the press");
-  assert.deepEqual(hold(p.render()), { ...HELD, left: 21 });
+  assert.deepEqual(hold(p.render()), { ...HELD, left: 5 });
   assert.ok(existsSync(new URL(`../${POSE("held")}`, import.meta.url)));
-  for (const [x, left] of [[300, 252], [700, 652], [740, YARD - 96], [2000, YARD - 96], [48, 0], [-200, 0]]) {
+  for (const [x, left] of [[300, 236], [700, 636], [900, YARD - 128], [2000, YARD - 128], [48, 0], [-200, 0]]) {
     p.move(x, 20);
     assert.deepEqual(hold(p.render()), { ...HELD, left }, `pointer at ${x} px`);
   }
@@ -1476,7 +1486,7 @@ test("dragging the Buddy over 4 px picks it up by the scruff: it hangs at the ya
 
 test("let go, a held Buddy drops onto the spot nearest where it hangs, inside the yard, with no Pet and nothing written, and roams on a second later", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  for (const [x, at] of [[300, 2], [255, 1], [257, 2], [48, 0], [-200, 0], [2000, 5]]) {
+  for (const [x, at] of [[400, 2], [319, 1], [321, 2], [48, 0], [-200, 0], [2000, 5]]) {
     reset();
     t.mock.timers.setTime(T0);
     const p = open(undefined, YARD);
@@ -1499,10 +1509,10 @@ test("a move with no left button ends the press, as a release outside the window
   const p = open(undefined, YARD);
   host.writes = [];
   p.press(64, 80);
-  p.move(300, 20);
-  assert.equal(p.move(300, 20, null).notified, 1);
+  p.move(400, 20);
+  assert.equal(p.move(400, 20, null).notified, 1);
   assert.deepEqual(see(p.render()), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE });
-  assert.equal(p.release(300, 20).notified, 0, "a later release finds nothing held");
+  assert.equal(p.release(400, 20).notified, 0, "a later release finds nothing held");
   p.press(320, 80);
   assert.equal(p.move(321, 80, null).notified, 0);
   assert.equal(p.release(321, 80).notified, 0);
@@ -1527,10 +1537,10 @@ test("with Reduced motion on, the Buddy is still picked up and dropped, as the h
   host.store[KEY] = stored({}, { reducedMotion: true });
   const p = open(undefined, YARD);
   p.press(64, 80);
-  p.move(300, 20);
-  assert.deepEqual(hold(p.render()), { ...HELD, pose: STILL("held"), left: 252, motion: [] });
+  p.move(400, 20);
+  assert.deepEqual(hold(p.render()), { ...HELD, pose: STILL("held"), left: 336, motion: [] });
   assert.ok(existsSync(new URL(`../${STILL("held")}`, import.meta.url)));
-  p.release(300, 20);
+  p.release(400, 20);
   assert.deepEqual(hold(p.render()), { pose: STILL("idle"), top: 32, left: 2 * SIDE + 16, lift: 0, cursor: "cursor_grab", motion: [] });
 });
 
@@ -1540,9 +1550,9 @@ test("at zoom 2 the 4 px and the Buddy's place are read in logical px", () => {
   p.press(64, 80);
   assert.equal(p.move(68, 80).notified, 0, "4 logical px, 8 window px");
   assert.equal(p.move(69, 80).notified, 1);
-  p.move(300, 20);
-  assert.equal(hold(p.render()).left, 252);
-  p.release(300, 20);
+  p.move(400, 20);
+  assert.equal(hold(p.render()).left, 336);
+  p.release(400, 20);
   assert.equal(spot(p.render()).at, 2);
 });
 
