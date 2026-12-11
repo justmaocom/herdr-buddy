@@ -100,11 +100,11 @@ What a person does by pressing on the Buddy in the yard and dragging it: the Bud
 _Avoid_: drag (alone), carry, lift (that is how far a Visit draws the Pose up)
 
 **Yard**:
-The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave. It is furnished as a room behind the Buddy: a warm wall and a wooden floor that follow the theme, and up to nine things, one per spot. The Buddy uses the first five: the window over the food and water bowls, the litter box, the cat tree, the bed and the scratching board. The rest, such as cardboard boxes, are for show.
+The part of a wide panel's row that holds the Pose and takes all the width the other blocks leave. It fills the strip's height up to its left edge, with a thin line between it and the rest of the row. It is furnished as a room behind the Buddy: a warm wall and a wooden floor that follow the theme, and up to nine things, one per spot. The Buddy uses the first five: the window over the food and water bowls, the litter box, the cat tree, the bed and the scratching board. The rest, such as cardboard boxes, are for show.
 _Avoid_: lane, ground
 
 **Spot**:
-A place in the yard where the Buddy can stand. Spots are as wide as the yard is tall, the size of each thing in the room, and numbered from 0 at the yard's left edge. The Buddy is drawn smaller than its spot.
+A place in the yard where the Buddy can stand. Spots are as wide as the largest multiple of 32 px that fits the yard's height, the size of each thing in the room, and numbered from 0 at the yard's left edge. The Buddy is drawn smaller than its spot.
 _Avoid_: slot, tile
 
 ## Coding agents
