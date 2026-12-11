@@ -123,8 +123,8 @@ const WARM = "#f0b27a";
 const WOOD = "#b0703c";
 const tint = (base, color, share) =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(base.slice(i, i + 2), 16) * (1 - share) + parseInt(color.slice(i, i + 2), 16) * share).toString(16).padStart(2, "0")).join("")}`;
-// Rows of the room's grid: the floor from row 26 to the bottom, under a baseboard on row 25, with a board seam on row 28.
-const band = (px, row, rows, color) => div().absolute().left(0).w_full().top(row * px).h(rows * px).bg(color);
+// Rows of the room's grid, which sits on the yard's bottom: the floor from row 26 down, under a baseboard on row 25, with a board seam on row 28.
+const band = (px, row, rows, color) => div().absolute().left(0).w_full().bottom((POSE_GRID - row - rows) * px).h(rows * px).bg(color);
 
 // A block fills the tall column; in the wide row it keeps a fixed width.
 const block = (wide, width) => (wide ? v_flex().w(width).flex_none() : v_flex().w_full());
@@ -272,8 +272,8 @@ export default class Buddy extends View {
     const inSettings = this.screen !== "panel";
     const { width, height } = this.size;
     const wide = width > height;
-    // The largest whole multiple of POSE_GRID that fits, so each art pixel covers whole screen pixels.
-    const side = Math.max(1, Math.floor(((wide ? height : width) - 2 * PAD) / POSE_GRID)) * POSE_GRID;
+    // The largest whole multiple of POSE_GRID that fits, so each art pixel covers whole screen pixels: the strip's whole height, or the column inside its padding.
+    const side = Math.max(1, Math.floor((wide ? height : width - 2 * PAD) / POSE_GRID)) * POSE_GRID;
     const gear = div()
       .id("settings")
       .text_color(t.muted)
@@ -360,8 +360,14 @@ export default class Buddy extends View {
             .relative()
             .flex_1()
             .min_w(side)
-            .h(side)
+            // Flush with the strip's top, bottom and left edges, past the row's padding, and the wall fills any height above the room's grid.
+            .ml(-PAD)
+            .my(-PAD)
+            .h(this.size.height)
+            .border_r(1)
+            .border_color(t.border)
             // Whole spots only, so the Buddy never stands half outside the yard.
+            // shortcut: the width counts the 1 px divider, so a yard of exactly whole spots draws its last spot over it; subtract it if that shows.
             .on_size_change((size, cx) => {
               this.cells = Math.max(0, Math.floor(size.width / settings().zoom / side) - 1);
               cx.notify();
@@ -392,7 +398,7 @@ export default class Buddy extends View {
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
             .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
             // Drawn before the Buddy, so it passes in front.
-            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().top(0).left(spot * side)))
+            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().bottom(0).left(spot * side)))
             .child(
               figure
                 .on_mouse_down("left", (e) => {
@@ -401,7 +407,7 @@ export default class Buddy extends View {
                 .when(held, (el) => el.cursor_grabbing())
                 .when(!held, (el) => el.cursor_grab())
                 .absolute()
-                .top(held ? 0 : side - body)
+                .top(held ? 0 : this.size.height - body)
                 .left(held ? this.grab.left : at * side + inset)
                 // A run covers one spot per tick.
                 // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
