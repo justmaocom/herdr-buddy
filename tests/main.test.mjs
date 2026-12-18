@@ -162,6 +162,13 @@ const pointer = (x, y) => ({
   local_position: { x: x * host.zoom, y: y * host.zoom },
 });
 
+// Pet: a press on the strip's Buddy let go where it was, or a click on a tall panel's.
+const pet = (p) => {
+  if (!byId(p.render(), "yard")) return p.click("pose");
+  p.press(64, 80);
+  p.release(64, 80);
+};
+
 // The texts in order without the title and ⚙, which move with the panel's shape.
 const body = (tree) => texts(tree).filter((x) => !["Herdr Buddy", "Settings", "⚙"].includes(x));
 const poseImage = (tree) => nodes(byId(tree, "pose")).find((n) => n.kind === "image");
@@ -381,7 +388,7 @@ const BEDLESS_YARD = 4 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
   "Fullness", "80", "Hydration", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
-  "Pet", "Feed", "Water", "Play", "Clean",
+  "Feed", "Water", "Play", "Clean",
   "No coding agents here",
 ];
 
@@ -541,7 +548,7 @@ test("only the Pose moves, by a left and a top transition in the strip with Redu
       const p = open(size, size ? null : YARD);
       const moving = (tree) => nodes(tree).filter((n) => n.calls.some(([m]) => m === "transition"));
       const panels = [p.render()];
-      p.click("pet");
+      pet(p);
       panels.push(p.render());
       for (const tree of panels) {
         const glides = size === undefined && !reducedMotion;
@@ -563,9 +570,8 @@ test("only the Pose moves, by a left and a top transition in the strip with Redu
   }
 });
 
-test("a press on the Buddy let go within 4 px is Pet, as a click on a tall panel's Buddy is: same store, message, Pose and Badge as the Pet button", () => {
+test("a press on the Buddy let go within 4 px is Pet, as a click on a tall panel's Buddy is: same store, message, Pose and Badge", () => {
   const ways = [
-    ["the Pet button", undefined, (p) => p.click("pet")],
     ["a press let go where it was", undefined, (p) => {
       p.press(64, 80);
       p.release(64, 80);
@@ -611,9 +617,9 @@ test("a rejected click shows its reason, writes nothing and shows no Reaction", 
 test("Pet on cooldown shows the seconds left and ends the Reaction", (t) => {
   const p = open();
   host.writes = [];
-  p.click("pet");
+  pet(p);
   t.mock.timers.setTime(T0 + 1_000);
-  p.click("pet");
+  pet(p);
   assert.equal(host.writes.length, 1);
   assert.deepEqual(stage(p.render()), {
     pose: POSE("idle"),
@@ -624,7 +630,7 @@ test("Pet on cooldown shows the seconds left and ends the Reaction", (t) => {
 
 test("a new message cancels the last one's timer; the live timer clears the message and the Reaction", (t) => {
   const p = open();
-  p.click("pet");
+  pet(p);
   t.mock.timers.setTime(T0 + 1_000);
   p.click("feed");
   assert.deepEqual(p.tasks.map(({ ms, cancelled }) => [ms, cancelled]), [[2000, true], [2000, false]]);
@@ -642,7 +648,7 @@ test("a new message cancels the last one's timer; the live timer clears the mess
 test("crossing a level shows Level N! while the Pet Reaction still shows", () => {
   host.store[KEY] = stored({ xp: 98 });
   const p = open();
-  p.click("pet");
+  pet(p);
   assert.deepEqual(stage(p.render()), {
     pose: POSE("happy"),
     badge: BADGE("pet"),
@@ -656,7 +662,7 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   t.mock.timers.setTime(T0 + 120 * MIN);
   const tree = p.render();
   const all = texts(tree);
-  assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Pet")), [
+  assert.deepEqual(all.slice(all.indexOf("Fullness"), all.indexOf("Feed")), [
     "Fullness", "76", "Hydration", "74", "Happiness", "77", "Energy", "78", "Cleanliness", "75",
   ]);
   assert.deepEqual(
@@ -671,15 +677,19 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   assert.equal(host.store[KEY].buddy.fullness, 80);
 });
 
-test("the care buttons are Pet, Feed, Water, Play and Clean, awake or asleep, and none puts the Buddy to sleep or wakes it", () => {
-  for (const sleeping of [false, true]) {
-    reset();
-    host.store[KEY] = stored({ sleeping });
-    const tree = open().render();
-    const care = ["pet", "feed", "water", "play", "clean"];
-    assert.deepEqual(care.map((id) => texts(byId(tree, id))), [["Pet"], ["Feed"], ["Water"], ["Play"], ["Clean"]]);
-    assert.deepEqual(body(tree).slice(-6, -1), ["Pet", "Feed", "Water", "Play", "Clean"]);
-    assert.deepEqual([byId(tree, "sleep"), byId(tree, "wake")], [undefined, undefined]);
+test("the care buttons are Feed, Water, Play and Clean, awake or asleep, in the strip and a tall panel, and the Buddy itself carries the Pet label", () => {
+  for (const size of [undefined, TALL]) {
+    for (const sleeping of [false, true]) {
+      reset();
+      host.store[KEY] = stored({ sleeping });
+      const tree = open(size).render();
+      const why = `${size ? "tall" : "strip"}, ${sleeping ? "asleep" : "awake"}`;
+      assert.deepEqual(["feed", "water", "play", "clean"].map((id) => texts(byId(tree, id))), [["Feed"], ["Water"], ["Play"], ["Clean"]], why);
+      assert.deepEqual(body(tree).slice(-5, -1), ["Feed", "Water", "Play", "Clean"], why);
+      assert.deepEqual(["pet", "sleep", "wake"].map((id) => byId(tree, id)), [undefined, undefined, undefined], why);
+      const buddy = byId(tree, "pose");
+      assert.deepEqual([arg(buddy, "tooltip"), arg(buddy, "accessibility_label")], ["Pet", "Pet"], why);
+    }
   }
 });
 
@@ -1155,7 +1165,7 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     ["no yard size yet", POSE("idle"), undefined, undefined, null],
     ["a yard with no room", POSE("idle"), undefined, undefined, 2 * SIDE - 1],
     ["Asleep", POSE("sleep"), () => (host.store[KEY] = stored({ sleeping: true })), undefined, BEDLESS_YARD],
-    ["Reacting", POSE("happy"), (p) => p.click("pet")],
+    ["Reacting", POSE("happy"), pet],
     ["Hungry", POSE("sad"), () => (host.store[KEY] = stored({ fullness: 10 }))],
     ["Thirsty", POSE("sad"), () => (host.store[KEY] = stored({ hydration: 10 }))],
     // Only Freeze time keeps a Buddy this tired awake.
@@ -1372,7 +1382,8 @@ test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip
     t.mock.timers.setTime(T0 + 4900);
     p.click("feed");
     t.mock.timers.setTime(T0 + 5400);
-    p.click(press);
+    if (press === "pet") pet(p);
+    else p.click(press);
     assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE }, `${press} on the way`);
   }
 });

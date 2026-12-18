@@ -352,6 +352,8 @@ export default class Buddy extends View {
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
+      .tooltip(ACTION_LABELS.pet)
+      .accessibility_label(ACTION_LABELS.pet)
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
       .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(body).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
@@ -452,7 +454,7 @@ export default class Buddy extends View {
             .flex_wrap()
             .when(!wide, (el) => el.justify_center())
             .gap(8)
-            .children(["pet", "feed", "water", "play", "clean"].map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+            .children(["feed", "water", "play", "clean"].map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
         )
         .when(agentStatus, (el) =>
           el.child(
