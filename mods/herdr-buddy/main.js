@@ -341,18 +341,22 @@ export default class Buddy extends View {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
     const still = shown.settings.reducedMotion;
-    const { kind, at, from, visit } = this.roam;
-    const drawn = held ? "held" : kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
-    const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
+    const { kind, at, from, visit, by } = this.roam;
     // In the yard the Buddy is drawn at about 2/3 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
     const body = wide ? Math.max(1, Math.round((side * 2) / 3 / POSE_GRID)) * POSE_GRID : side;
     const room = furnish(this.cells);
-    // It stands on its spot's floor, centered, or reaching past the spot's edge to the thing a Visit beside it is for.
-    // On a Visit it also moves as far off its spot's middle as that thing stands, so it lines up with the thing's art.
-    // A run to a Visit already ends there, so arriving changes only the Pose, with no slide.
-    const toward = visit ? VISITS[visit].spotOffset : 0;
-    const nudge = visit ? room.find(([name]) => name === VISITS[visit].thing)[2] : 0;
-    const inset = ((side - body) * (1 - toward)) / 2 + ((nudge - toward * REACH_ART_PX) * side) / POSE_GRID;
+    // It stands on its spot's floor, centered, or by a Visit's thing: reaching past the spot's edge to a thing beside it,
+    // and as far off its spot's middle as the thing stands, so it lines up with the thing's art.
+    // A run already ends by its Visit's thing, and a sit stays by the thing it was at, so neither slides.
+    const standing = (spot, place) => {
+      const toward = place ? VISITS[place].spotOffset : 0;
+      // A run may have set out from a thing that a resize has since moved out of the yard.
+      const nudge = place ? (room.find(([name]) => name === VISITS[place].thing)?.[2] ?? 0) : 0;
+      return spot * side + ((side - body) * (1 - toward)) / 2 + ((nudge - toward * REACH_ART_PX) * side) / POSE_GRID;
+    };
+    const spotLeft = standing(at, kind === "sit" ? by : visit);
+    const drawn = held ? "held" : kind === "run" ? `walk-${spotLeft > standing(from, by) ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
+    const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
@@ -419,12 +423,12 @@ export default class Buddy extends View {
                 .when(!held, (el) => el.cursor_grab())
                 .absolute()
                 .top(held ? 0 : this.size.height - body)
-                .left(held ? this.grab.left : at * side + inset)
-                // A run covers one spot per tick.
+                .left(held ? this.grab.left : spotLeft)
+                // A run covers one spot per tick, and a step on its own spot takes one.
                 // The easing never changes: the host places a tween cut short by the new easing, so another one makes the Buddy jump.
                 .when(!still, (el) =>
                   el
-                    .transition("left", { duration: held ? FOLLOW_MS : kind === "run" ? Math.abs(at - from) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" })
+                    .transition("left", { duration: held ? FOLLOW_MS : kind === "run" ? Math.max(1, Math.abs(at - from)) * ROAM_TICK_MS : GLIDE_MS, easing: "linear" })
                     .transition("top", { duration: FALL_MS, easing: "ease-in" }),
                 ),
             )
