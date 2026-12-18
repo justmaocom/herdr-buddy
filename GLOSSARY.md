@@ -13,7 +13,7 @@ Fullness, Hydration, Happiness, Energy and Cleanliness: the five 0–100 values 
 _Avoid_: stats, attributes
 
 **Sleep**:
-What the Buddy does by itself when its Energy is down to 20: it falls asleep, Energy comes back, and it wakes when Energy is back up to 100. No care action puts it to sleep or wakes it.
+What the Buddy does by itself when its Energy is down to 20: it falls asleep, Energy comes back, and it wakes when Energy is back up to 100 or when a person Pets, Feeds, Waters or Plays with it. Woken at 20 Energy or below, it goes back to sleep a minute later. No care action puts it to sleep.
 _Avoid_: rest
 
 **XP**:
@@ -39,7 +39,7 @@ The care action of giving the Buddy water, which restores Hydration.
 _Avoid_: drink (that is the Visit it starts), hydrate
 
 **Clean**:
-The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it.
+The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it, and it does not wake the Buddy.
 _Avoid_: scoop, wash, bathe
 
 **Cooldown**:
@@ -56,7 +56,7 @@ A stretch when Herdr is closed or its window isn't visible; only its first 8 hou
 _Avoid_: offline, idle
 
 **Freeze time**:
-The setting that stops time from changing the Needs at all, including Energy recovered by sleeping. While it is on, the Buddy neither falls asleep nor wakes.
+The setting that stops time from changing the Needs at all, including Energy recovered by sleeping. While it is on, the Buddy neither falls asleep nor wakes by itself, but an accepted Pet, Feed, Water or Play still wakes it.
 _Avoid_: pause decay
 
 ## Showing
