@@ -1013,10 +1013,10 @@ const WALK = (way) => POSE(`walk-${way}`);
 const GLIDE = ["left", { duration: 200, easing: "linear" }];
 const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
-// What a person sees of the Buddy: its file, and its spot along the yard (null with no yard). It stands inside its spot.
+// What a person sees of the Buddy: its file, and the spot under its middle along the yard (null with no yard). Eating or drinking, it reaches past its spot's edge.
 const spot = (tree) => {
   const left = arg(byId(tree, "pose"), "left");
-  return { pose: poseImage(tree).arg, at: left === undefined ? null : Math.floor(left / SIDE) };
+  return { pose: poseImage(tree).arg, at: left === undefined ? null : Math.floor((left + 64) / SIDE) };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
 const lift = (tree) => {
@@ -1255,10 +1255,10 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
   }
 });
 
-test("in the yard the 128 px Buddy stands on its spot's floor: centered, or against the bowl it eats or drinks from", (t) => {
+test("in the yard the 128 px Buddy stands on its spot's floor: centered, or reaching 10 room art pixels past its spot's edge, over the bowl it eats or drinks from", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
-  for (const [action, at, inset] of [["feed", 2, 32], ["water", 4, 0]]) {
+  for (const [action, at, inset] of [["feed", 2, 32 + 50], ["water", 4, -50]]) {
     reset();
     t.mock.timers.setTime(T0);
     host.store[KEY] = stored({ happiness: 10 });

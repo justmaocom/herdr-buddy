@@ -48,6 +48,8 @@ const GLIDE_MS = 200;
 const FOLLOW_MS = 50;
 const FALL_MS = 140;
 const DRAG_PX = 4;
+// A Buddy eating or drinking reaches this many room art pixels past its spot's edge, so its mouth is at the bowl's near rim.
+const REACH_ART_PX = 10;
 
 // Equal as stored, whatever the key order: applyAction appends lastActionAt keys in click order.
 const same = (a, b) =>
@@ -342,8 +344,9 @@ export default class Buddy extends View {
     const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     // In the yard the Buddy is drawn at about 3/4 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
     const body = wide ? Math.max(1, Math.round((side * 3) / 4 / POSE_GRID)) * POSE_GRID : side;
-    // It stands on its spot's floor, centered, or against the thing a Visit beside it reaches for.
-    const inset = ((side - body) * (1 - (kind === "visit" ? VISITS[visit].spotOffset : 0))) / 2;
+    // It stands on its spot's floor, centered, or reaching past the spot's edge to the thing a Visit beside it is for.
+    const toward = kind === "visit" ? VISITS[visit].spotOffset : 0;
+    const inset = ((side - body) * (1 - toward)) / 2 - (toward * REACH_ART_PX * side) / POSE_GRID;
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
