@@ -344,9 +344,12 @@ export default class Buddy extends View {
     const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
     // In the yard the Buddy is drawn at about 3/4 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
     const body = wide ? Math.max(1, Math.round((side * 3) / 4 / POSE_GRID)) * POSE_GRID : side;
+    const room = furnish(this.cells);
     // It stands on its spot's floor, centered, or reaching past the spot's edge to the thing a Visit beside it is for.
+    // On a Visit it also moves as far off its spot's middle as that thing stands, so it lines up with the thing's art.
     const toward = kind === "visit" ? VISITS[visit].spotOffset : 0;
-    const inset = ((side - body) * (1 - toward)) / 2 - (toward * REACH_ART_PX * side) / POSE_GRID;
+    const nudge = kind === "visit" ? room.find(([name]) => name === VISITS[visit].thing)[2] : 0;
+    const inset = ((side - body) * (1 - toward)) / 2 + ((nudge - toward * REACH_ART_PX) * side) / POSE_GRID;
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
@@ -401,7 +404,7 @@ export default class Buddy extends View {
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
             .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
             // Drawn before the Buddy, so it passes in front.
-            .children(furnish(this.cells).map(([name, spot, nudge]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().bottom(0).left((spot + nudge / POSE_GRID) * side)))
+            .children(room.map(([name, spot, nudge]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().bottom(0).left((spot + nudge / POSE_GRID) * side)))
             .child(
               figure
                 .on_mouse_down("left", (e) => {

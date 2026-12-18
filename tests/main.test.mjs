@@ -419,18 +419,18 @@ test("in the strip each bar is one line, a 92 px label, a track that fills the r
 const room = (tree) =>
   byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left")]);
 
-test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, the things for show a little off their spots, all behind the Buddy", () => {
+test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, all but the litter box and cat tree a little off their spots, all behind the Buddy", () => {
+  // [name, spot, art pixels right of the spot's middle], 5 px each.
   for (const [yardWidth, things] of [
-    [null, [["window-bowls", 0]]],
-    [2 * SIDE, [["window-bowls", 1], ["litter-box", 0]]],
-    [3 * SIDE, [["window-bowls", 1], ["litter-box", 0], ["cat-tree", 2]]],
-    [4 * SIDE, [["window-bowls", 2], ["litter-box", 1], ["cat-tree", 3]]],
-    [5 * SIDE, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 4], ["bed", 2]]],
-    [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["bed", 2], ["scratcher", 4]]],
+    [null, [["window-bowls", 0, 1]]],
+    [2 * SIDE, [["window-bowls", 1, 1], ["litter-box", 0]]],
+    [3 * SIDE, [["window-bowls", 1, 1], ["litter-box", 0], ["cat-tree", 2]]],
+    [4 * SIDE, [["window-bowls", 2, 1], ["litter-box", 1], ["cat-tree", 3]]],
+    [5 * SIDE, [["window-bowls", 3, 1], ["litter-box", 1], ["cat-tree", 4], ["bed", 2, -2]]],
+    [YARD, [["window-bowls", 3, 1], ["litter-box", 1], ["cat-tree", 5], ["bed", 2, -2], ["scratcher", 4, 2]]],
     [13 * SIDE + 50, [
-      ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["bed", 4], ["scratcher", 9],
-      // [name, spot, art pixels right of the spot's middle], 5 px each.
-      ["boxes", 5, -3], ["plant", 2, 5], ["lamp", 8, -6], ["bookcase", 11, 4],
+      ["window-bowls", 7, 1], ["litter-box", 1], ["cat-tree", 12], ["bed", 4, -2], ["scratcher", 9, 2],
+      ["boxes", 5, -4], ["plant", 2, -5], ["lamp", 8, 8], ["bookcase", 11, -2],
     ]],
   ]) {
     const tree = open(undefined, yardWidth).render();
@@ -1256,10 +1256,11 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
   }
 });
 
-test("in the yard the 128 px Buddy stands on its spot's floor: centered, or reaching 10 room art pixels past its spot's edge, over the bowl it eats or drinks from", (t) => {
+test("in the yard the 128 px Buddy stands on its spot's floor: centered, or reaching 10 room art pixels past its spot's edge, over the bowl it eats or drinks from, and on a Visit as far off its spot's middle as its thing", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
-  for (const [action, at, inset] of [["feed", 2, 32 + 50], ["water", 4, -50]]) {
+  // The window over the bowls stands 1 room art pixel (5 px) right of its spot's middle, the bed 2 (10 px) left.
+  for (const [action, at, inset] of [["feed", 2, 32 + 50 + 5], ["water", 4, -50 + 5], ["sleep", 2, 16 - 10]]) {
     reset();
     t.mock.timers.setTime(T0);
     host.store[KEY] = stored({ happiness: 10 });
@@ -1267,7 +1268,8 @@ test("in the yard the 128 px Buddy stands on its spot's floor: centered, or reac
     assert.deepEqual(place(p.render()), { top: 32, left: 16 }, `${action}: sitting on spot 0`);
     p.click(action);
     p.render();
-    p.tasks[0].fn(makeCx());
+    // Sleep shows no message to clear.
+    p.tasks[0]?.fn(makeCx());
     watch(t, p, at);
     assert.deepEqual(place(p.render()), { top: 32, left: at * SIDE + inset }, action);
   }
