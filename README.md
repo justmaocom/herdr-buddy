@@ -45,23 +45,23 @@ Herdr docks a mod folder only once and records it in `seen.json`. A panel that v
 
 ## Use it
 
-Six buttons care for the cat. A click on the cat is the same as **Pet**. In the bottom strip you can also pick the cat up: press on it and drag, and it hangs long and limp by its scruff from the pointer. Let go and it drops to the floor at the nearest spot, then roams on.
+Four buttons care for the cat, and a click on the cat is **Pet**. In the bottom strip you can also pick the cat up: press on it and drag, and it hangs long and limp by its scruff from the pointer. Let go and it drops to the floor at the nearest spot, then roams on.
 
-| Button | Effect | Cooldown |
+| Care | Effect | Cooldown |
 | --- | --- | --- |
-| **Pet** | Happiness +5, XP +2 unless Happiness is already 100. | 5 s |
+| **Pet** (click the cat) | Happiness +5, XP +2 unless Happiness is already 100. | 5 s |
 | **Feed** | Fullness +20, XP +3. Refused above 95 fullness. In the bottom strip the cat runs to its food bowl and eats. | 30 s |
 | **Water** | Hydration +25, XP +3. Refused above 95 hydration. In the bottom strip the cat runs to its water bowl and drinks. | 30 s |
 | **Play** | Happiness +15, Energy −10, XP +5. Refused below 10 energy. | 60 s |
-| **Clean** | Cleans the litter box: Cleanliness back to 100, XP +3. Refused above 95 cleanliness. Works while the cat sleeps. | none |
-| **Sleep**, **Wake** | Puts the cat to bed or wakes it. In the bottom strip it sleeps in its bed. Energy comes back while it sleeps. | none |
+| **Clean** | Cleans the litter box: Cleanliness back to 100, XP +3. Refused above 95 cleanliness. Works while the cat sleeps and leaves it asleep. | none |
 
-- Pet, Feed, Water and Play are refused while the cat sleeps. A refused press shows its reason under the cat's Level for 2 s and changes nothing.
+- The cat sleeps by itself. When its Energy is down to 20 it falls asleep, and it wakes when Energy is back up to 100, about 2 h 40 min later. Energy comes back while it sleeps. In the bottom strip it sleeps in its bed.
+- Pet, Feed, Water and Play wake a sleeping cat and work as usual. Woken at 20 Energy or less, it falls asleep again a minute later. Clean leaves it asleep. A refused press shows its reason under the cat's Level for 2 s and changes nothing, so a sleeping cat sleeps on.
 - Fullness, Hydration, Happiness, Energy and Cleanliness drift down over time. Cleanliness is the litter box, and it holds while the cat sleeps. While Cleanliness is 20 or less, the box looks dirty and Happiness drops twice as fast. Expect to feed the cat once or twice a day, to give it water about twice a day and to clean the box about once a day. Only the first 8 hours that Herdr is closed or hidden count. Nothing dies, and XP never goes down. Every 100 XP is one Level.
-- The cat's Mood follows its Needs: Hungry, Thirsty, Tired, Dirty or Sad when a Need is 20 or less. With Agent sync on, it is also Busy while a coding agent works, Curious while one needs you, and Celebrating when one finished while you looked elsewhere. A line under the buttons names the Agent status.
+- The cat's Mood follows its Needs: Hungry, Thirsty, Dirty or Sad when a Need is 20 or less. Low Energy puts it to sleep, so it shows Tired only while it is still awake at 20 Energy or less. That lasts about a minute after a Play takes it there or a care action wakes it, or as long as **Freeze time** keeps it awake. With Agent sync on, it is also Busy while a coding agent works, Curious while one needs you, and Celebrating when one finished while you looked elsewhere. A line under the buttons names the Agent status.
 - The cat is animated. It breathes, blinks and swishes its tail. It hops when happy, breathes under drifting Zs when asleep, and sighs and sheds a tear when sad.
 - In the bottom strip, the cat roams by itself. While its Mood is Content or Busy and the Herdr window is the active window, it runs back and forth along the strip and sometimes stops to groom. The strip is its room, with a warm wall and a wooden floor that follow a light or a dark theme: a window over a food bowl and a water bowl, a litter box, a cat tree, a scratching board under a framed picture, cardboard boxes, a plant under a wall clock, a cat bed under a shelf, a floor lamp and a bookcase. A narrow window shows fewer of them. A click, any other Mood or a switch to another window stops it where it is. A cat you hold up does not roam, and once dropped it roams on from where it lands.
-- The cat uses its room. Now and then it goes by itself to lie on the cat tree, scratch the scratching board or sit in the litter box. Fed, it runs to the food bowl and eats. Given water, it runs to the water bowl and drinks. Put to sleep, it runs to its bed and stays there until you wake it, even after a reload. With no room to go there, it eats, drinks or sleeps where it is.
+- The cat uses its room. Now and then it goes by itself to lie on the cat tree, scratch the scratching board or sit in the litter box. Fed, it runs to the food bowl and eats. Given water, it runs to the water bowl and drinks. Asleep, it runs to its bed and stays there until it wakes, even after a reload. With no room to go there, it eats, drinks or sleeps where it is.
 - The ⚙ opens the settings: the name, **Agent sync**, **Freeze time** (stops all change over time), **Reduced motion** (shows a still cat that stays in place) and **Reset**, which asks you to confirm.
 
 [RECIPE.md](RECIPE.md) describes every state, Mood and message. [docs/herdr-buddy-SPEC.md](docs/herdr-buddy-SPEC.md) has the full rules.
@@ -72,7 +72,7 @@ Six buttons care for the cat. A click on the cat is the same as **Pet**. In the 
 - The key opens the mod as a 1 px overlay that runs Herdr's `layout.toggle` on the panel and closes itself at once. That is the only command the mod runs.
 - It stores one value under the key `herdr-buddy.state.v1` in Herdr's `shared.json`: the name, the five Needs, XP, whether the cat sleeps, six timestamps and the three settings. Other mods can read that key.
 - It has two repeating timers. The 60 s timer does nothing while the Herdr window is not visible. The 1 s timer does nothing unless the cat is moving in the strip, and redraws only when a run, a pause or a visit starts. After each care action, a 2 s timer clears the message.
-- It writes on each accepted care action and setting change. While the window is visible, it also writes about every 7 minutes on average while the cat is awake, and every 2 minutes while it sleeps until Energy is full.
+- It writes on each accepted care action and setting change. While the window is visible, it also writes about every 7 minutes on average while the cat is awake, every 2 minutes while it sleeps, and once each time it falls asleep or wakes.
 - Herdr plays the cat's GIFs itself and slides the cat natively while it roams. Herdr plays a GIF only while its window is the active window. **Reduced motion** shows still pictures, keeps the cat in place and starts no motion at all.
 
 ### Idle CPU

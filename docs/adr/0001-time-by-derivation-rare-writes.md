@@ -1,6 +1,6 @@
 # Time is derived on read; state is written rarely
 
-The stored Buddy is only an anchor: the panel always shows the Needs computed from the stored values, their `lastUpdatedAt` and the current time, with elapsed time capped at 8 hours. We write only on a care action, a setting change, or when a once-a-minute check, run only while the window is visible, sees a Need's rounded value change (about every 20–30 minutes awake, and every 2 minutes while asleep and recovering energy). We chose this because `setShared` re-renders every mod in the window, so a per-minute write repaints the whole app, and because measuring elapsed time from the last write makes the 8-hour cap apply to Away time while visible time counts in full.
+The stored Buddy is only an anchor: the panel always shows the Needs computed from the stored values, their `lastUpdatedAt` and the current time, with elapsed time capped at 8 hours. We write only on a care action, a setting change, or when a once-a-minute check, run only while the window is visible, sees a Need's rounded value change or the Buddy fall asleep or wake (about every 20–30 minutes awake, and every 2 minutes while asleep and recovering energy). We chose this because `setShared` re-renders every mod in the window, so a per-minute write repaints the whole app, and because measuring elapsed time from the last write makes the 8-hour cap apply to Away time while visible time counts in full.
 
 ## Considered Options
 

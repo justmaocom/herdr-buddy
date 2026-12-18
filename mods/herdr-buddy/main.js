@@ -267,7 +267,7 @@ export default class Buddy extends View {
     this.show("settings", cx);
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const now = Date.now();
     const shown = advanceTime(load(now), now);
@@ -295,7 +295,10 @@ export default class Buddy extends View {
     });
     const held = wide && this.grab?.kind === "held";
     this.roams = next.roams && !held;
+    // A run render starts, such as the one to bed, counts its ticks from now so it ends as its tween does.
+    const startsRun = next.roam !== this.roam && next.roam.kind === "run";
     this.steer(next.roam);
+    if (startsRun) this.restartRoamTick(cx);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, held, agentStatus, look);
     return v_flex()
       .id("root")
@@ -337,7 +340,6 @@ export default class Buddy extends View {
   panelBody(t, shown, wide, side, held, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
-    const care = ["pet", "feed", "water", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
     const drawn = held ? "held" : kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
@@ -353,6 +355,8 @@ export default class Buddy extends View {
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
       .id("pose")
+      .tooltip(ACTION_LABELS.pet)
+      .accessibility_label(ACTION_LABELS.pet)
       // The .gif animates natively; Reduced motion shows the .svg still of its first frame.
       .child(image(`${ASSETS}/${drawn}.${still ? "svg" : "gif"}`).size(body).when(lift, (el) => el.relative().top(-lift)))
       .when(badge, (el) =>
@@ -444,7 +448,7 @@ export default class Buddy extends View {
       block(wide, 240)
         .gap(wide ? 4 : 8)
         .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide))),
-      block(wide, 256)
+      block(wide, 272)
         .gap(12)
         .when(!wide, (el) => el.items_center())
         .child(
@@ -453,7 +457,7 @@ export default class Buddy extends View {
             .flex_wrap()
             .when(!wide, (el) => el.justify_center())
             .gap(8)
-            .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+            .children(["feed", "water", "play", "clean"].map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
         )
         .when(agentStatus, (el) =>
           el.child(
