@@ -365,7 +365,7 @@ test("care actions in different copies build on the latest state", (t) => {
 });
 
 test("a rejected action writes nothing", () => {
-  host.store[KEY] = stored({ sleeping: true });
+  host.store[KEY] = stored({ sleeping: true, fullness: 100 });
   const a = open();
   host.writes = [];
   assert.equal(a.view.act("feed").accepted, false);
@@ -600,8 +600,8 @@ test("a press on the Buddy let go within 4 px is Pet, as a click on a tall panel
   assert.equal(seen[0].badge, BADGE("pet"));
 });
 
-test("a rejected click shows its reason, writes nothing and shows no Reaction", () => {
-  host.store[KEY] = stored({ sleeping: true });
+test("a rejected click shows its reason, writes nothing and shows no Reaction, and a sleeping Buddy sleeps on", () => {
+  host.store[KEY] = stored({ sleeping: true, fullness: 100 });
   const p = open();
   host.writes = [];
   p.click("feed");
@@ -610,7 +610,7 @@ test("a rejected click shows its reason, writes nothing and shows no Reaction", 
   assert.deepEqual(stage(p.render()), {
     pose: POSE("sleep"),
     badge: BADGE("sleep"),
-    lines: ["Mochi", "Asleep", "Lv 1 · 0 XP", "Mochi is asleep"],
+    lines: ["Mochi", "Asleep", "Lv 1 · 0 XP", "Mochi is full"],
   });
 });
 
@@ -1380,10 +1380,12 @@ test("a Buddy that falls asleep between two ticks counts its run to bed from the
   host.store[KEY] = stored({ energy: 30 });
   t.mock.timers.setTime(T0 + 4900);
   p.click("play");
+  assert.deepEqual(see(p.render()), { pose: POSE("happy"), at: 3, lift: 0, glide: GLIDE });
+  t.mock.timers.setTime(T0 + MIN + 4900);
   const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
   assert.deepEqual(see(p.render()), walking);
-  assert.deepEqual(seeAt(t, p, 5000), walking, "at the old tick");
-  assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE });
+  assert.deepEqual(seeAt(t, p, MIN + 5000), walking, "at the old tick");
+  assert.deepEqual(seeAt(t, p, MIN + 5900), { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE });
   assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
 });
 
@@ -1398,6 +1400,29 @@ test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip
     if (press === "pet") pet(p);
     else p.click(press);
     assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE }, `${press} on the way`);
+  }
+});
+
+test("on its bed, a sleeping Buddy woken by a Pet reacts where it lies, woken by a Feed runs to its bowl to eat, and under a Clean sleeps on", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  // In YARD the bed and the food bowl's spot are both spot 2, so the Feed would show no run. One spot wider, the food bowl's spot is 3.
+  const yard = 7 * SIDE;
+  const ON_BED = { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE };
+  for (const [why, act, seen, badge, lines, sleeping, after] of [
+    ["Pet", pet, { pose: POSE("happy"), at: 2, lift: 0, glide: GLIDE }, BADGE("pet"), ["Mochi", "Reacting", "Lv 1 · 2 XP", "Mochi purrs ♥"], false, []],
+    ["Feed", (p) => p.click("feed"), { pose: WALK("right"), at: 3, lift: 0, glide: RUN(1) }, BADGE("feed"), ["Mochi", "Reacting", "Lv 1 · 3 XP", "Mochi is eating"], false, [{ pose: POSE("eat"), at: 3, lift: 0, glide: GLIDE, ticks: 1 }]],
+    ["Clean", (p) => p.click("clean"), ON_BED, BADGE("sleep"), ["Mochi", "Asleep", "Lv 1 · 3 XP", "Mochi's litter box is clean"], true, []],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    host.store[KEY] = stored({ sleeping: true, cleanliness: 50 });
+    const p = open(undefined, yard);
+    assert.deepEqual(see(p.render()), ON_BED, why);
+    act(p);
+    const tree = p.render();
+    assert.deepEqual({ ...see(tree), badge: stage(tree).badge, lines: stage(tree).lines }, { ...seen, badge, lines }, why);
+    assert.equal(host.store[KEY].buddy.sleeping, sleeping, why);
+    assert.deepEqual(watch(t, p, 1), after, why);
   }
 });
 

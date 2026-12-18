@@ -29,13 +29,14 @@ export function advanceTime(state, now) {
   if (elapsed < 0) return { ...state, buddy: { ...buddy, lastUpdatedAt: now } };
   if (state.settings.freezeTime) return state;
   const minutes = Math.floor(Math.min(elapsed, AWAY_CAP_MS) / MINUTE_MS);
+  if (minutes === 0) return state;
   let next = { ...buddy, lastUpdatedAt: elapsed > AWAY_CAP_MS ? now : buddy.lastUpdatedAt + minutes * MINUTE_MS };
   for (let left = minutes; ; ) {
     const turn = Math.max(0, toTurn(next));
     const step = Math.min(turn, left);
     next = drift(next, step);
     left -= step;
-    // A turn a float's hair past the last minute happens now too, so advancing again to the same now changes nothing.
+    // A turn a float's hair past the last minute happens now too, not a minute late.
     if (step < turn && toTurn(next) > 0) return { ...state, buddy: next };
     next = { ...next, sleeping: !next.sleeping };
   }
@@ -68,7 +69,6 @@ export function applyAction(state, action, now) {
   });
 
   const { cooldownMs, effect, xp, maxFullness = NEED_MAX, maxHydration = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
-  if (buddy.sleeping && !whileAsleep) return reject("asleep");
   if (buddy.fullness > maxFullness) return reject("full");
   if (buddy.hydration > maxHydration) return reject("quenched");
   if (buddy.energy < minEnergy) return reject("tooTired");
@@ -77,7 +77,7 @@ export function applyAction(state, action, now) {
   if (elapsed >= 0 && elapsed < cooldownMs) return reject("cooldown", { secondsLeft: Math.ceil((cooldownMs - elapsed) / 1000) });
 
   const earned = action === "pet" && Math.round(buddy.happiness) >= NEED_MAX ? 0 : xp;
-  const next = { ...buddy, xp: buddy.xp + earned, lastActionAt: { ...buddy.lastActionAt, [action]: now } };
+  const next = { ...buddy, sleeping: buddy.sleeping && whileAsleep, xp: buddy.xp + earned, lastActionAt: { ...buddy.lastActionAt, [action]: now } };
   for (const [need, delta] of Object.entries(effect)) next[need] = clamp(buddy[need] + delta);
   return accept(next, action, levelOf(next.xp) > levelOf(buddy.xp));
 }

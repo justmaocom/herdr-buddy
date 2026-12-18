@@ -40,7 +40,6 @@ export const REACTIONS = {
 };
 
 export const REJECTIONS = {
-  asleep: (name) => `${name} is asleep`,
   full: (name) => `${name} is full`,
   quenched: (name) => `${name} isn't thirsty`,
   tooTired: (name) => `${name} is too tired`,

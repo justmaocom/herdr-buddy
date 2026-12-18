@@ -53,6 +53,7 @@ test("an awake Buddy falls asleep the minute its energy is down to 20, and only 
   assert.deepEqual(seen(299), [false, 25 - 299 / 60]);
   assert.deepEqual(seen(300), [true, 20]);
   assert.deepEqual(seen(301), [true, 20.5]);
+  assert.equal(advanceTime(stateWith({ energy: 20.05 }), NOW + 3 * MIN).buddy.sleeping, true, "a turn a float's hair past the minute");
 });
 
 test("a sleeping Buddy wakes the minute its energy is back up to 100, and only then tires again", () => {
@@ -88,17 +89,30 @@ test("8 h can hold falling asleep, sleeping to 100, waking and tiring again, eac
   }
 });
 
-test("a Play that leaves an awake Buddy at 20 or below puts it to sleep on the next advance, with no minute gone", () => {
-  const played = deepFreeze(applyAction(stateWith({ energy: 25 }), "play", NOW).state);
+test("a Play that leaves an awake Buddy at 20 or below keeps it awake until a whole minute past the Play, and that minute it sleeps", () => {
+  const played = deepFreeze(applyAction(stateWith({ energy: 25 }), "play", NOW + 30 * SEC).state);
   assert.deepEqual([played.buddy.sleeping, played.buddy.energy], [false, 15]);
-  const next = advanceTime(played, NOW);
-  assert.deepEqual(next, { ...played, buddy: { ...played.buddy, sleeping: true } });
-  assert.deepEqual(tick(played, NOW + 30 * SEC), next);
+  assert.deepEqual(advanceTime(played, NOW + 89 * SEC), played);
+  assert.equal(tick(played, NOW + 89 * SEC), null);
+  const slept = advanceTime(played, NOW + 90 * SEC);
+  assert.deepEqual([slept.buddy.sleeping, slept.buddy.energy, slept.buddy.lastUpdatedAt], [true, 15.5, NOW + 90 * SEC]);
+  assert.deepEqual(tick(played, NOW + 90 * SEC), slept);
 });
 
-test("a stored Buddy asleep at 100 wakes on the next advance, with no minute gone", () => {
+test("a stored Buddy asleep at 100 sleeps on until a whole minute has gone, and that minute it is awake", () => {
   const rested = stateWith({ sleeping: true, energy: 100 });
-  assert.deepEqual(advanceTime(rested, NOW), { ...rested, buddy: { ...rested.buddy, sleeping: false } });
+  assert.deepEqual(advanceTime(rested, NOW + 59 * SEC), rested);
+  const woke = advanceTime(rested, NOW + MIN);
+  assert.deepEqual([woke.buddy.sleeping, woke.buddy.energy, woke.buddy.lastUpdatedAt], [false, 100 - 1 / 60, NOW + MIN]);
+});
+
+test("woken at 15 energy, the Buddy stays awake until a whole minute past the care action, then sleeps again", () => {
+  const woken = deepFreeze(applyAction(stateWith({ sleeping: true, energy: 15 }), "pet", NOW).state);
+  assert.equal(woken.buddy.sleeping, false);
+  assert.equal(advanceTime(woken, NOW + 59 * SEC).buddy.sleeping, false);
+  assert.equal(tick(woken, NOW + 59 * SEC), null);
+  assert.equal(advanceTime(woken, NOW + MIN).buddy.sleeping, true);
+  assert.equal(tick(woken, NOW + MIN).buddy.sleeping, true);
 });
 
 test("a tick writes the minute the Buddy falls asleep or wakes, though no rounded Need changes", () => {
@@ -148,6 +162,13 @@ test("while frozen, time changes nothing, asleep included, and the Buddy neither
     assert.deepEqual(advanceTime(frozen, NOW + 3 * HOUR), frozen, JSON.stringify(buddy));
     assert.equal(tick(frozen, NOW + 3 * HOUR), null, JSON.stringify(buddy));
   }
+});
+
+test("while frozen, a Pet wakes a sleeping Buddy, and it stays awake", () => {
+  const woken = deepFreeze(applyAction(stateWith({ sleeping: true, energy: 15 }, { freezeTime: true }), "pet", NOW + HOUR).state);
+  assert.deepEqual([woken.buddy.sleeping, woken.buddy.happiness, woken.buddy.xp], [false, 85, 2]);
+  assert.deepEqual(advanceTime(woken, NOW + 4 * HOUR), woken);
+  assert.equal(tick(woken, NOW + 4 * HOUR), null);
 });
 
 test("turning freeze off applies none of the frozen time, then time counts again", () => {
@@ -244,34 +265,27 @@ test("needsChanged compares rounded Needs only", () => {
   assert.equal(needsChanged(stateWith({ hydration: 79.4 }), stateWith({ hydration: 79.6 })), true);
 });
 
-// Only Freeze time keeps a Buddy at 20 energy or below awake.
-const FROZEN = { freezeTime: true };
-
 const REJECTED = [
-  ["Pet while asleep", { sleeping: true }, "pet", NOW, { code: "asleep" }],
-  ["Feed while asleep", { sleeping: true }, "feed", NOW, { code: "asleep" }],
-  ["Play while asleep", { sleeping: true }, "play", NOW, { code: "asleep" }],
   ["Feed above 95, unrounded", { fullness: 95.4 }, "feed", NOW, { code: "full" }],
-  ["Water while asleep", { sleeping: true }, "water", NOW, { code: "asleep" }],
   ["Water above 95, unrounded", { hydration: 95.4 }, "water", NOW, { code: "quenched" }],
   ["Water quenched and on cooldown", { hydration: 100, lastActionAt: { water: NOW } }, "water", NOW + SEC, { code: "quenched" }],
   ["Water with 12 s left", { lastActionAt: { water: NOW } }, "water", NOW + 18 * SEC, { code: "cooldown", secondsLeft: 12 }],
-  ["Play below 10, unrounded, held awake by Freeze time", { energy: 9.6 }, "play", NOW, { code: "tooTired" }, FROZEN],
+  ["Play below 10, unrounded", { energy: 9.6 }, "play", NOW, { code: "tooTired" }],
   ["Clean above 95, unrounded", { cleanliness: 95.4 }, "clean", NOW, { code: "clean" }],
   ["Clean asleep and above 95", { sleeping: true, cleanliness: 100 }, "clean", NOW, { code: "clean" }],
-  ["Play awake at 20.5, 30 min on (20, asleep)", { energy: 20.5 }, "play", NOW + 30 * MIN, { code: "asleep" }],
+  ["Play a minute after an awake Buddy at 5 fell asleep (5.5, asleep)", { energy: 5 }, "play", NOW + MIN, { code: "tooTired" }],
   ["Pet 4999 ms into its cooldown", { lastActionAt: { pet: NOW } }, "pet", NOW + 4999, { code: "cooldown", secondsLeft: 1 }],
   ["Feed with 12 s left", { lastActionAt: { feed: NOW } }, "feed", NOW + 18 * SEC, { code: "cooldown", secondsLeft: 12 }],
   ["Play the same ms it was played", { lastActionAt: { play: NOW } }, "play", NOW, { code: "cooldown", secondsLeft: 60 }],
-  ["Feed asleep and full", { sleeping: true, fullness: 100 }, "feed", NOW, { code: "asleep" }],
-  ["Pet asleep and on cooldown", { sleeping: true, lastActionAt: { pet: NOW } }, "pet", NOW + SEC, { code: "asleep" }],
+  ["Feed asleep and full", { sleeping: true, fullness: 100 }, "feed", NOW, { code: "full" }],
+  ["Pet asleep and on cooldown", { sleeping: true, lastActionAt: { pet: NOW } }, "pet", NOW + SEC, { code: "cooldown", secondsLeft: 4 }],
   ["Feed full and on cooldown", { fullness: 100, lastActionAt: { feed: NOW } }, "feed", NOW + SEC, { code: "full" }],
-  ["Play tired and on cooldown, held awake by Freeze time", { energy: 5, lastActionAt: { play: NOW } }, "play", NOW + SEC, { code: "tooTired" }, FROZEN],
+  ["Play tired and on cooldown", { energy: 5, lastActionAt: { play: NOW } }, "play", NOW + SEC, { code: "tooTired" }],
 ];
 
 test("a rejected care action returns the input state and its reason", () => {
-  for (const [label, buddy, action, now, reason, settings] of REJECTED) {
-    const input = stateWith(buddy, settings);
+  for (const [label, buddy, action, now, reason] of REJECTED) {
+    const input = stateWith(buddy);
     const out = applyAction(input, action, now);
     assert.equal(out.state, input, label);
     assert.deepEqual(out, { state: input, accepted: false, reason, reaction: null, leveledUp: false }, label);
@@ -287,15 +301,19 @@ const ACCEPTED = [
   ["Feed at 95 clamps to 100", { fullness: 95 }, "feed", { fullness: 100, xp: 3, lastActionAt: { feed: NOW } }, "feed"],
   ["Water", { hydration: 50 }, "water", { hydration: 75, xp: 3, lastActionAt: { water: NOW } }, "water"],
   ["Water at 95 clamps to 100", { hydration: 95 }, "water", { hydration: 100, xp: 3, lastActionAt: { water: NOW } }, "water"],
-  ["Play at energy 10 and happiness 95, held awake by Freeze time", { energy: 10, happiness: 95 }, "play", { happiness: 100, energy: 0, xp: 5, lastActionAt: { play: NOW } }, "play", FROZEN],
+  ["Play at energy 10 and happiness 95", { energy: 10, happiness: 95 }, "play", { happiness: 100, energy: 0, xp: 5, lastActionAt: { play: NOW } }, "play"],
   ["Clean at 95 fills to 100", { cleanliness: 95 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
   ["Clean at 0 fills to 100", { cleanliness: 0 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
-  ["Clean while asleep", { sleeping: true, cleanliness: 10 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
+  ["Pet while asleep wakes it", { sleeping: true }, "pet", { sleeping: false, happiness: 85, xp: 2, lastActionAt: { pet: NOW } }, "pet"],
+  ["Feed while asleep wakes it", { sleeping: true }, "feed", { sleeping: false, fullness: 100, xp: 3, lastActionAt: { feed: NOW } }, "feed"],
+  ["Water while asleep wakes it", { sleeping: true }, "water", { sleeping: false, hydration: 100, xp: 3, lastActionAt: { water: NOW } }, "water"],
+  ["Play while asleep wakes it", { sleeping: true }, "play", { sleeping: false, happiness: 95, energy: 70, xp: 5, lastActionAt: { play: NOW } }, "play"],
+  ["Clean while asleep leaves it asleep", { sleeping: true, cleanliness: 10 }, "clean", { cleanliness: 100, xp: 3, lastActionAt: { clean: NOW } }, "clean"],
 ];
 
 test("an accepted care action applies only its effect, XP, cooldown and Reaction", () => {
-  for (const [label, buddy, action, change, reaction, settings] of ACCEPTED) {
-    const input = stateWith(buddy, settings);
+  for (const [label, buddy, action, change, reaction] of ACCEPTED) {
+    const input = stateWith(buddy);
     const expected = { ...input, buddy: { ...input.buddy, ...change } };
     assert.deepEqual(applyAction(input, action, NOW), { state: expected, accepted: true, reason: null, reaction, leveledUp: false }, label);
   }

@@ -17,7 +17,6 @@ const MOODS = {
   content: "Content",
 };
 const REJECTIONS = {
-  asleep: "Mochi is asleep",
   full: "Mochi is full",
   quenched: "Mochi isn't thirsty",
   tooTired: "Mochi is too tired",
@@ -34,7 +33,7 @@ test("every rejection reason has its text, naming the Buddy", () => {
   for (const [code, text] of Object.entries(REJECTIONS)) {
     assert.equal(strings.REJECTIONS[code]("Mochi", { code, secondsLeft: 12 }), text);
   }
-  assert.equal(strings.REJECTIONS.asleep("Kuro", { code: "asleep" }), "Kuro is asleep");
+  assert.equal(strings.REJECTIONS.full("Kuro", { code: "full" }), "Kuro is full");
 });
 
 test("every Reaction has its text, naming the Buddy", () => {
