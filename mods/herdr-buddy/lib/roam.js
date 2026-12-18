@@ -11,16 +11,18 @@ const visiting = (at, visit) => ({ kind: "visit", at, from: at, steps: VISITS[vi
 
 export const ROAM_START = Object.freeze(sit(0));
 
-// The room behind the Buddy, one thing per spot, each at its share of the way along the yard, most wanted first.
+// The room behind the Buddy, one thing per spot, most wanted first, as [name, share of the way along the yard,
+// room art pixels right of its spot's middle]. Things for show stand off-middle so the row is not evenly spaced.
+// The things the Buddy uses stay centered, where its Visits line up with them.
 const ROOM = [
-  ["window-bowls", 1 / 2], ["litter-box", 0], ["cat-tree", 1], ["bed", 1 / 4], ["scratcher", 3 / 4],
-  ["boxes", 3 / 8], ["plant", 1 / 8], ["lamp", 5 / 8], ["bookcase", 7 / 8],
+  ["window-bowls", 1 / 2, 0], ["litter-box", 0, 0], ["cat-tree", 1, 0], ["bed", 1 / 4, 0], ["scratcher", 3 / 4, 0],
+  ["boxes", 3 / 8, -3], ["plant", 1 / 8, 5], ["lamp", 5 / 8, -6], ["bookcase", 7 / 8, 4],
 ];
 // Spot 0 stays free when it can: the Buddy sits there after a reload and would hide what stands there.
 // A short yard leaves out the later of two things that land on one spot.
 export const furnish = (cells) => {
   const first = cells > 2 ? 1 : 0;
-  return ROOM.map(([name, share]) => [name, first + Math.round(share * (cells - first))]).filter(
+  return ROOM.map(([name, share, nudge]) => [name, first + Math.round(share * (cells - first)), nudge]).filter(
     ([, spot], i, all) => all.findIndex(([, s]) => s === spot) === i,
   );
 };

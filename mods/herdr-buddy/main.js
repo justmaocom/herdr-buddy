@@ -401,7 +401,7 @@ export default class Buddy extends View {
             .child(band(side / POSE_GRID, 26, 6, tint(t.surface, WOOD, 0.45)))
             .child(band(side / POSE_GRID, 28, 1, tint(t.surface, WOOD, 0.6)))
             // Drawn before the Buddy, so it passes in front.
-            .children(furnish(this.cells).map(([name, spot]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().bottom(0).left(spot * side)))
+            .children(furnish(this.cells).map(([name, spot, nudge]) => image(`${ASSETS}/scene/${scene(name)}.svg`).size(side).absolute().bottom(0).left((spot + nudge / POSE_GRID) * side)))
             .child(
               figure
                 .on_mouse_down("left", (e) => {

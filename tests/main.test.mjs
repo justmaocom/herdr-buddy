@@ -415,11 +415,11 @@ test("in the strip each bar is one line, a 92 px label, a track that fills the r
   assert.deepEqual(stacked.map((bar) => [texts(bar), bar.kind, arg(bar, "gap")]), want.map((text) => [text, "v_flex", 4]));
 });
 
-// The room's things in the yard, in drawing order, as [name, spot].
+// The room's things in the yard, in drawing order, as [name, left in px].
 const room = (tree) =>
-  byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left") / SIDE]);
+  byId(tree, "yard").kids.filter((n) => n.kind === "image").map((n) => [n.arg.match(/^mods\/herdr-buddy\/assets\/scene\/(.+)\.svg$/)[1], arg(n, "left")]);
 
-test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, all behind the Buddy", () => {
+test("the strip's yard is a room: the window over the bowls mid-yard, the litter box left but off spot 0, the cat tree right, the bed, then more between as the yard widens, the things for show a little off their spots, all behind the Buddy", () => {
   for (const [yardWidth, things] of [
     [null, [["window-bowls", 0]]],
     [2 * SIDE, [["window-bowls", 1], ["litter-box", 0]]],
@@ -429,11 +429,12 @@ test("the strip's yard is a room: the window over the bowls mid-yard, the litter
     [YARD, [["window-bowls", 3], ["litter-box", 1], ["cat-tree", 5], ["bed", 2], ["scratcher", 4]]],
     [13 * SIDE + 50, [
       ["window-bowls", 7], ["litter-box", 1], ["cat-tree", 12], ["bed", 4], ["scratcher", 9],
-      ["boxes", 5], ["plant", 2], ["lamp", 8], ["bookcase", 11],
+      // [name, spot, art pixels right of the spot's middle], 5 px each.
+      ["boxes", 5, -3], ["plant", 2, 5], ["lamp", 8, -6], ["bookcase", 11, 4],
     ]],
   ]) {
     const tree = open(undefined, yardWidth).render();
-    assert.deepEqual(room(tree), things, `a yard ${yardWidth} px wide`);
+    assert.deepEqual(room(tree), things.map(([name, spot, nudge = 0]) => [name, spot * SIDE + nudge * (SIDE / 32)]), `a yard ${yardWidth} px wide`);
     const kids = byId(tree, "yard").kids;
     assert.equal(kids.at(-1), byId(tree, "pose"), "the Buddy is drawn last, in front");
     for (const n of kids.filter((n) => n.kind === "image")) {
@@ -459,7 +460,7 @@ test("the litter box looks dirty while the shown cleanliness is 20 or below, asl
     host.store[KEY] = stored(buddy);
     const p = open(undefined, YARD);
     t.mock.timers.setTime(T0 + later);
-    assert.deepEqual(room(p.render()).filter(([name]) => name.startsWith("litter-box")), [[box, 1]], why);
+    assert.deepEqual(room(p.render()).filter(([name]) => name.startsWith("litter-box")), [[box, SIDE]], why);
   }
   assert.equal(host.store[KEY].buddy.cleanliness, 80, "nothing written");
 });
