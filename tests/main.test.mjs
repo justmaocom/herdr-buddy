@@ -1020,10 +1020,12 @@ const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
 // What a person sees of the Buddy: its file, and the spot under its middle along the yard (null with no yard).
 // Eating or drinking, it reaches so far past its spot's edge that its middle is over the bowl, so count from half a spot back.
-const spot = (tree) => {
+// A walk to a bowl already ends reaching, and its left edge alone cannot tell which bowl, so the caller names the Visit's Pose as `to`.
+const REACH = { [POSE("eat")]: SIDE / 2, [POSE("drink")]: -SIDE / 2 };
+const spot = (tree, to) => {
   const left = arg(byId(tree, "pose"), "left");
   const pose = poseImage(tree).arg;
-  const reach = pose === POSE("eat") ? SIDE / 2 : pose === POSE("drink") ? -SIDE / 2 : 0;
+  const reach = REACH[pose.includes("/walk-") ? to : pose] ?? 0;
   return { pose, at: left === undefined ? null : Math.floor((left + 48 - reach) / SIDE) };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
@@ -1034,7 +1036,7 @@ const lift = (tree) => {
   assert.ok(image.calls.some(([m]) => m === "relative"));
   return -top / (SIDE / 32);
 };
-const see = (tree) => ({ ...spot(tree), lift: lift(tree), glide: glide(tree) });
+const see = (tree, to) => ({ ...spot(tree, to), lift: lift(tree), glide: glide(tree) });
 const watch = (t, p, seconds, from = 0) => {
   const stretches = [];
   for (let i = 1; i <= seconds; i++) {
@@ -1044,11 +1046,11 @@ const watch = (t, p, seconds, from = 0) => {
   }
   return stretches;
 };
-const seeAt = (t, p, ms) => {
+const seeAt = (t, p, ms, to) => {
   t.mock.timers.setTime(T0 + ms);
   const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
   due.forEach(({ fn }) => fn(makeCx()));
-  return see(p.render());
+  return see(p.render(), to);
 };
 
 test("in the strip, a Content Buddy runs along the yard facing its way, then grooms or sits where it arrives", (t) => {
@@ -1252,7 +1254,7 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
     assert.deepEqual(host.writes, [KEY], action);
     assert.equal(host.store[KEY].buddy[need], 100, `${action}: at once, not at the bowl`);
     const tree = p.render();
-    assert.deepEqual(see(tree), { pose: WALK("right"), at, lift: 0, glide: RUN(at) }, action);
+    assert.deepEqual(see(tree, pose), { pose: WALK("right"), at, lift: 0, glide: RUN(at) }, action);
     assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", message], action);
     assert.equal(stage(tree).badge, BADGE(action), action);
     p.tasks[0].fn(makeCx());
@@ -1369,8 +1371,8 @@ test("Feed pressed between two ticks starts the trip's ticks at the press, so th
   t.mock.timers.setTime(T0 + 4900);
   p.click("feed");
   const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
-  assert.deepEqual(see(p.render()), walking);
-  assert.deepEqual(seeAt(t, p, 5000), walking, "at the old tick");
+  assert.deepEqual(see(p.render(), POSE("eat")), walking);
+  assert.deepEqual(seeAt(t, p, 5000, POSE("eat")), walking, "at the old tick");
   assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE });
   assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
 });
@@ -1421,7 +1423,7 @@ test("on its bed, a sleeping Buddy woken by a Pet reacts where it lies, woken by
     assert.deepEqual(see(p.render()), ON_BED, why);
     act(p);
     const tree = p.render();
-    assert.deepEqual({ ...see(tree), badge: stage(tree).badge, lines: stage(tree).lines }, { ...seen, badge, lines }, why);
+    assert.deepEqual({ ...see(tree, POSE("eat")), badge: stage(tree).badge, lines: stage(tree).lines }, { ...seen, badge, lines }, why);
     assert.equal(host.store[KEY].buddy.sleeping, sleeping, why);
     assert.deepEqual(watch(t, p, 1), after, why);
   }

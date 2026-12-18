@@ -349,8 +349,9 @@ export default class Buddy extends View {
     const room = furnish(this.cells);
     // It stands on its spot's floor, centered, or reaching past the spot's edge to the thing a Visit beside it is for.
     // On a Visit it also moves as far off its spot's middle as that thing stands, so it lines up with the thing's art.
-    const toward = kind === "visit" ? VISITS[visit].spotOffset : 0;
-    const nudge = kind === "visit" ? room.find(([name]) => name === VISITS[visit].thing)[2] : 0;
+    // A run to a Visit already ends there, so arriving changes only the Pose, with no slide.
+    const toward = visit ? VISITS[visit].spotOffset : 0;
+    const nudge = visit ? room.find(([name]) => name === VISITS[visit].thing)[2] : 0;
     const inset = ((side - body) * (1 - toward)) / 2 + ((nudge - toward * REACH_ART_PX) * side) / POSE_GRID;
     const scene = (name) => (name === "litter-box" && buddy.cleanliness <= LOW_NEED ? "litter-box-dirty" : name);
     const figure = div()
