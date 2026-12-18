@@ -1018,15 +1018,14 @@ const WALK = (way) => POSE(`walk-${way}`);
 const GLIDE = ["left", { duration: 200, easing: "linear" }];
 const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
-// What a person sees of the Buddy: its file, and the spot under its middle along the yard (null with no yard).
-// Eating or drinking, it reaches so far past its spot's edge that its middle is over the bowl, so count from half a spot back.
-// A walk to a bowl already ends reaching, and its left edge alone cannot tell which bowl, so the caller names the Visit's Pose as `to`.
-const REACH = { [POSE("eat")]: SIDE / 2, [POSE("drink")]: -SIDE / 2 };
-const spot = (tree, to) => {
+// Where on its spot the 96 px Buddy stands, in px from the spot's left edge: centered, reaching into the bowl to eat or to drink,
+// or lined up with the bed or the scratching board. Reaching to eat puts its middle over the next spot, so no one offset reads every spot.
+const PLACES = [32, 64 + 55, -45, 32 - 10, 32 + 10];
+// What a person sees of the Buddy: its file, and the spot it stands on, or the one under its middle while held (null with no yard).
+const spot = (tree) => {
   const left = arg(byId(tree, "pose"), "left");
-  const pose = poseImage(tree).arg;
-  const reach = REACH[pose.includes("/walk-") ? to : pose] ?? 0;
-  return { pose, at: left === undefined ? null : Math.floor((left + 48 - reach) / SIDE) };
+  const place = PLACES.find((x) => (((left - x) % SIDE) + SIDE) % SIDE === 0);
+  return { pose: poseImage(tree).arg, at: left === undefined ? null : place === undefined ? Math.floor((left + 48) / SIDE) : (left - place) / SIDE };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
 const lift = (tree) => {
@@ -1036,7 +1035,7 @@ const lift = (tree) => {
   assert.ok(image.calls.some(([m]) => m === "relative"));
   return -top / (SIDE / 32);
 };
-const see = (tree, to) => ({ ...spot(tree, to), lift: lift(tree), glide: glide(tree) });
+const see = (tree) => ({ ...spot(tree), lift: lift(tree), glide: glide(tree) });
 const watch = (t, p, seconds, from = 0) => {
   const stretches = [];
   for (let i = 1; i <= seconds; i++) {
@@ -1046,11 +1045,11 @@ const watch = (t, p, seconds, from = 0) => {
   }
   return stretches;
 };
-const seeAt = (t, p, ms, to) => {
+const seeAt = (t, p, ms) => {
   t.mock.timers.setTime(T0 + ms);
   const due = live(p.timers).filter((x) => x.ms === 1000 && T0 + ms > x.since && (T0 + ms - x.since) % 1000 === 0);
   due.forEach(({ fn }) => fn(makeCx()));
-  return see(p.render(), to);
+  return see(p.render());
 };
 
 test("in the strip, a Content Buddy runs along the yard facing its way, then grooms or sits where it arrives", (t) => {
@@ -1254,7 +1253,7 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
     assert.deepEqual(host.writes, [KEY], action);
     assert.equal(host.store[KEY].buddy[need], 100, `${action}: at once, not at the bowl`);
     const tree = p.render();
-    assert.deepEqual(see(tree, pose), { pose: WALK("right"), at, lift: 0, glide: RUN(at) }, action);
+    assert.deepEqual(see(tree), { pose: WALK("right"), at, lift: 0, glide: RUN(at) }, action);
     assert.deepEqual(stage(tree).lines, ["Mochi", "Reacting", "Lv 1 · 3 XP", message], action);
     assert.equal(stage(tree).badge, BADGE(action), action);
     p.tasks[0].fn(makeCx());
@@ -1270,10 +1269,10 @@ test("in the yard the 96 px Buddy stands on its spot's floor: centered, or reach
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
   // The window over the bowls stands 1 room art pixel (5 px) right of its spot's middle, the bed 2 (10 px) left.
-  for (const [why, send, at, inset] of [
-    ["fed", (p) => p.click("feed"), 2, 64 + 50 + 5],
-    ["watered", (p) => p.click("water"), 4, -50 + 5],
-    ["asleep", () => (host.store[KEY] = stored({ happiness: 10, sleeping: true })), 2, 32 - 10],
+  for (const [why, send, at, inset, ticks] of [
+    ["fed", (p) => p.click("feed"), 2, 64 + 50 + 5, 4],
+    ["watered", (p) => p.click("water"), 4, -50 + 5, 3],
+    ["asleep", () => (host.store[KEY] = stored({ happiness: 10, sleeping: true })), 2, 32 - 10, 0],
   ]) {
     reset();
     t.mock.timers.setTime(T0);
@@ -1287,6 +1286,38 @@ test("in the yard the 96 px Buddy stands on its spot's floor: centered, or reach
     p.tasks[0]?.fn(makeCx());
     watch(t, p, at);
     assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, why);
+    if (!ticks) continue;
+    // Sad, it does not roam: done eating or drinking, it sits on where it ate or drank, so nothing slides back.
+    assert.deepEqual(watch(t, p, ticks + 2, at * 1000).map(({ pose }) => pose), [POSE("sad")], `${why}: done`);
+    assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, `${why}: done, still by the bowl`);
+  }
+});
+
+test("already on its bowl's spot, Feed or Water walks the Buddy the last bit into the bowl, facing it, in a second, then it eats or drinks there", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const place = (tree) => arg(byId(tree, "pose"), "left");
+  // Dropped onto the food bowl's spot 2 or the water bowl's spot 4, or asleep on its bed, which shares spot 2 with the food bowl in YARD.
+  for (const [why, put, action, way, from, to, pose] of [
+    ["dropped by the food bowl", 400, "feed", "right", 2 * SIDE + 32, 2 * SIDE + 64 + 55, POSE("eat")],
+    ["dropped by the water bowl", 720, "water", "left", 4 * SIDE + 32, 4 * SIDE - 45, POSE("drink")],
+    ["asleep on the bed by the food bowl", null, "feed", "right", 2 * SIDE + 32 - 10, 2 * SIDE + 64 + 55, POSE("eat")],
+  ]) {
+    reset();
+    t.mock.timers.setTime(T0);
+    if (put === null) host.store[KEY] = stored({ sleeping: true });
+    const p = open(undefined, YARD);
+    if (put !== null) {
+      p.press(64, 80);
+      p.move(put, 20);
+      p.release(put, 20);
+    }
+    assert.equal(place(p.render()), from, why);
+    p.click(action);
+    const tree = p.render();
+    assert.deepEqual([poseImage(tree).arg, place(tree), glide(tree)], [WALK(way), to, RUN(1)], why);
+    t.mock.timers.setTime(T0 + 1000);
+    assert.equal(p.tick(1000).notified, 1, why);
+    assert.deepEqual([poseImage(p.render()).arg, place(p.render())], [pose, to], why);
   }
 });
 
@@ -1371,8 +1402,8 @@ test("Feed pressed between two ticks starts the trip's ticks at the press, so th
   t.mock.timers.setTime(T0 + 4900);
   p.click("feed");
   const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
-  assert.deepEqual(see(p.render(), POSE("eat")), walking);
-  assert.deepEqual(seeAt(t, p, 5000, POSE("eat")), walking, "at the old tick");
+  assert.deepEqual(see(p.render()), walking);
+  assert.deepEqual(seeAt(t, p, 5000), walking, "at the old tick");
   assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE });
   assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
 });
@@ -1408,7 +1439,7 @@ test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip
 
 test("on its bed, a sleeping Buddy woken by a Pet reacts where it lies, woken by a Feed runs to its bowl to eat, and under a Clean sleeps on", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  // In YARD the bed and the food bowl's spot are both spot 2, so the Feed would show no run. One spot wider, the food bowl's spot is 3.
+  // In YARD the bed and the food bowl's spot are both spot 2, so the Feed would show only a step. One spot wider, the food bowl's spot is 3.
   const yard = 7 * SIDE;
   const ON_BED = { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE };
   for (const [why, act, seen, badge, lines, sleeping, after] of [
@@ -1423,7 +1454,7 @@ test("on its bed, a sleeping Buddy woken by a Pet reacts where it lies, woken by
     assert.deepEqual(see(p.render()), ON_BED, why);
     act(p);
     const tree = p.render();
-    assert.deepEqual({ ...see(tree, POSE("eat")), badge: stage(tree).badge, lines: stage(tree).lines }, { ...seen, badge, lines }, why);
+    assert.deepEqual({ ...see(tree), badge: stage(tree).badge, lines: stage(tree).lines }, { ...seen, badge, lines }, why);
     assert.equal(host.store[KEY].buddy.sleeping, sleeping, why);
     assert.deepEqual(watch(t, p, 1), after, why);
   }
