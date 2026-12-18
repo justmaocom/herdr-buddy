@@ -445,7 +445,7 @@ export default class Buddy extends View {
       block(wide, 240)
         .gap(wide ? 4 : 8)
         .children(NEEDS.map((key) => bar(t, key, Math.round(buddy[key]), wide))),
-      block(wide, 256)
+      block(wide, 272)
         .gap(12)
         .when(!wide, (el) => el.items_center())
         .child(
