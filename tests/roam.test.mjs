@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VISITS } from "../mods/herdr-buddy/lib/constants.js";
@@ -38,6 +39,30 @@ test("a long roam stays inside the yard on whole spots; a run covers 1 to 5 spot
         const distance = Math.abs(at - from);
         assert.ok(distance >= 1 && (visit || distance <= 5), `run ${from}→${at}`);
         if (visit) assert.equal(at, besideItsThing(visit, cells), `${visit} in ${cells + 1} spots`);
+      }
+    }
+  }
+});
+
+test("in every yard up to 41 spots, the room's things, each drawn its nudge off its spot, share no art pixel and stay inside the yard's spots", () => {
+  // A scene still's art pixels as [x, y], from the <rect>s of its 32 × 32 grid.
+  const still = (name) =>
+    [...readFileSync(new URL(`../mods/herdr-buddy/assets/scene/${name}.svg`, import.meta.url), "utf8").matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)]
+      .map((m) => m.slice(1).map(Number))
+      .flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)]));
+  // The litter box is drawn clean or dirty, so it holds the pixels of both.
+  const pixels = { "litter-box": [...still("litter-box"), ...still("litter-box-dirty")] };
+  for (let cells = 0; cells <= 40; cells++) {
+    const taken = new Map();
+    for (const [name, spot, nudge] of furnish(cells)) {
+      pixels[name] ??= still(name);
+      assert.ok(pixels[name].length > 0, `${name} has art pixels`);
+      for (const [x, y] of pixels[name]) {
+        const column = spot * 32 + nudge + x;
+        assert.ok(column >= 0 && column < (cells + 1) * 32, `${name} leaves a yard of ${cells + 1} spots`);
+        const under = taken.get(`${column},${y}`);
+        assert.ok(under === undefined || under === name, `${name} over ${under} in a yard of ${cells + 1} spots`);
+        taken.set(`${column},${y}`, name);
       }
     }
   }
