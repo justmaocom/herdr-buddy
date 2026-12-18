@@ -337,7 +337,6 @@ export default class Buddy extends View {
   panelBody(t, shown, wide, side, held, agentStatus, { mood, pose, badge }) {
     const { buddy } = shown;
     const level = levelOf(buddy.xp);
-    const care = ["pet", "feed", "water", "play", "clean", buddy.sleeping ? "wake" : "sleep"];
     const still = shown.settings.reducedMotion;
     const { kind, at, from, visit } = this.roam;
     const drawn = held ? "held" : kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
@@ -453,7 +452,7 @@ export default class Buddy extends View {
             .flex_wrap()
             .when(!wide, (el) => el.justify_center())
             .gap(8)
-            .children(care.map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
+            .children(["pet", "feed", "water", "play", "clean"].map((action) => button(t, action, ACTION_LABELS[action], (_e, cx) => this.press(action, cx)))),
         )
         .when(agentStatus, (el) =>
           el.child(

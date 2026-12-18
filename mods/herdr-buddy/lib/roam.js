@@ -29,7 +29,8 @@ export const furnish = (cells) => {
 };
 
 const startedByPerson = (visit) => Object.values(CARE_VISITS).includes(visit);
-const OWN_VISITS = Object.keys(VISITS).filter((visit) => !startedByPerson(visit));
+// Only falling asleep sends the Buddy to its bed.
+const OWN_VISITS = Object.keys(VISITS).filter((visit) => visit !== "sleep" && !startedByPerson(visit));
 
 export const spotOf = (visit, cells) => {
   const { thing, spotOffset } = VISITS[visit];

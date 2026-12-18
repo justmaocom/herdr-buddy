@@ -358,9 +358,10 @@ test("care actions in different copies build on the latest state", (t) => {
 });
 
 test("a rejected action writes nothing", () => {
+  host.store[KEY] = stored({ sleeping: true });
   const a = open();
   host.writes = [];
-  assert.equal(a.view.act("wake").accepted, false);
+  assert.equal(a.view.act("feed").accepted, false);
   assert.equal(host.writes.length, 0);
 });
 
@@ -380,7 +381,7 @@ const BEDLESS_YARD = 4 * SIDE;
 const PANEL = [
   "Mochi", "Content", "Lv 1 · 0 XP",
   "Fullness", "80", "Hydration", "80", "Happiness", "80", "Energy", "80", "Cleanliness", "80",
-  "Pet", "Feed", "Water", "Play", "Clean", "Sleep",
+  "Pet", "Feed", "Water", "Play", "Clean",
   "No coding agents here",
 ];
 
@@ -670,23 +671,16 @@ test("the bars show the Needs time has changed, rounded, before any write", (t) 
   assert.equal(host.store[KEY].buddy.fullness, 80);
 });
 
-test("the care toggle reads Sleep while awake and Wake while asleep, and Sleep clears a message", () => {
-  const p = open();
-  let tree = p.render();
-  assert.deepEqual(texts(byId(tree, "sleep")), ["Sleep"]);
-  assert.equal(byId(tree, "wake"), undefined);
-  p.click("pet");
-  p.click("sleep");
-  tree = p.render();
-  assert.deepEqual(texts(byId(tree, "wake")), ["Wake"]);
-  assert.equal(byId(tree, "sleep"), undefined);
-  assert.deepEqual(body(tree).slice(-7, -1), ["Pet", "Feed", "Water", "Play", "Clean", "Wake"]);
-  assert.deepEqual(p.tasks.map(({ cancelled }) => cancelled), [true]);
-  assert.deepEqual(stage(tree), { pose: POSE("sleep"), badge: BADGE("sleep"), lines: ["Mochi", "Asleep", "Lv 1 · 2 XP"] });
-  p.click("wake");
-  tree = p.render();
-  assert.deepEqual(texts(byId(tree, "sleep")), ["Sleep"]);
-  assert.equal(byId(tree, "wake"), undefined);
+test("the care buttons are Pet, Feed, Water, Play and Clean, awake or asleep, and none puts the Buddy to sleep or wakes it", () => {
+  for (const sleeping of [false, true]) {
+    reset();
+    host.store[KEY] = stored({ sleeping });
+    const tree = open().render();
+    const care = ["pet", "feed", "water", "play", "clean"];
+    assert.deepEqual(care.map((id) => texts(byId(tree, id))), [["Pet"], ["Feed"], ["Water"], ["Play"], ["Clean"]]);
+    assert.deepEqual(body(tree).slice(-6, -1), ["Pet", "Feed", "Water", "Play", "Clean"]);
+    assert.deepEqual([byId(tree, "sleep"), byId(tree, "wake")], [undefined, undefined]);
+  }
 });
 
 test("Clean empties a dirty litter box with its Reaction and sparkle, is refused once the box is clean, and works asleep", () => {
@@ -786,7 +780,7 @@ test("with Agent sync off, agents are ignored: no line, no agent Mood, and space
   const p = open();
   const tree = p.render();
   assert.deepEqual(agentSeen(tree), { line: null, mood: "Content", pose: POSE("idle"), badge: null });
-  assert.equal(body(tree).at(-1), "Sleep");
+  assert.equal(body(tree).at(-1), "Clean");
   p.click("settings");
   p.render();
   assert.equal(host.spaceReads, 0);
@@ -1164,7 +1158,8 @@ test("a Buddy in any Mood but Content or Busy, with Reduced motion on, in a tall
     ["Reacting", POSE("happy"), (p) => p.click("pet")],
     ["Hungry", POSE("sad"), () => (host.store[KEY] = stored({ fullness: 10 }))],
     ["Thirsty", POSE("sad"), () => (host.store[KEY] = stored({ hydration: 10 }))],
-    ["Tired", POSE("sad"), () => (host.store[KEY] = stored({ energy: 10 }))],
+    // Only Freeze time keeps a Buddy this tired awake.
+    ["Tired", POSE("sad"), () => (host.store[KEY] = stored({ energy: 10 }, { freezeTime: true }))],
     ["Sad", POSE("sad"), () => (host.store[KEY] = stored({ happiness: 10 }))],
     ["Dirty", POSE("sad"), () => (host.store[KEY] = stored({ cleanliness: 10 }))],
     ["Curious", POSE("idle"), () => (host.spaces = [space("blocked")])],
@@ -1263,18 +1258,22 @@ test("in the yard the 96 px Buddy stands on its spot's floor: centered, or reach
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
   // The window over the bowls stands 1 room art pixel (5 px) right of its spot's middle, the bed 2 (10 px) left.
-  for (const [action, at, inset] of [["feed", 2, 64 + 50 + 5], ["water", 4, -50 + 5], ["sleep", 2, 32 - 10]]) {
+  for (const [why, send, at, inset] of [
+    ["fed", (p) => p.click("feed"), 2, 64 + 50 + 5],
+    ["watered", (p) => p.click("water"), 4, -50 + 5],
+    ["asleep", () => (host.store[KEY] = stored({ happiness: 10, sleeping: true })), 2, 32 - 10],
+  ]) {
     reset();
     t.mock.timers.setTime(T0);
     host.store[KEY] = stored({ happiness: 10 });
     const p = open(undefined, YARD);
-    assert.deepEqual(place(p.render()), { top: 64, left: 32 }, `${action}: sitting on spot 0`);
-    p.click(action);
+    assert.deepEqual(place(p.render()), { top: 64, left: 32 }, `${why}: sitting on spot 0`);
+    send(p);
     p.render();
-    // Sleep shows no message to clear.
+    // Falling asleep shows no message to clear.
     p.tasks[0]?.fn(makeCx());
     watch(t, p, at);
-    assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, action);
+    assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, why);
   }
 });
 
@@ -1306,32 +1305,42 @@ test("where it cannot go, Feed's or Water's Reaction plays where the Buddy is: a
   }
 });
 
-test("Sleep sends the Buddy to its bed, where it lies drawn up onto it until Wake; woken, it sits there and roams on", (t) => {
+test("worn down to 20 energy, the Buddy falls asleep by itself, written by the minute tick, and goes to its bed; back up to 100 it wakes there, sits and roams on", (t) => {
   t.mock.method(Math, "random", () => 0.5);
+  host.store[KEY] = stored({ energy: 21 });
   const p = open(undefined, YARD);
-  host.writes = [];
-  p.click("sleep");
+  const minute = (m) => {
+    t.mock.timers.setTime(T0 + m * MIN);
+    host.writes = [];
+    p.tick();
+    return { writes: host.writes.length, sleeping: host.store[KEY].buddy.sleeping, energy: host.store[KEY].buddy.energy };
+  };
+  t.mock.timers.setTime(T0 + 59 * MIN);
+  assert.deepEqual([see(p.render()), host.store[KEY].buddy.sleeping], [{ pose: POSE("idle"), at: 0, lift: 0, glide: GLIDE }, false]);
+  assert.deepEqual(minute(60), { writes: 1, sleeping: true, energy: 20 });
   const tree = p.render();
   assert.deepEqual(see(tree), { pose: WALK("right"), at: 2, lift: 0, glide: RUN(2) });
   assert.deepEqual([stage(tree).lines, stage(tree).badge], [["Mochi", "Asleep", "Lv 1 · 0 XP"], BADGE("sleep")]);
-  assert.deepEqual(watch(t, p, 12), [{ pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE, ticks: 11 }]);
-  p.click("wake");
+  assert.deepEqual(watch(t, p, 12, 60 * MIN), [{ pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE, ticks: 11 }]);
+  assert.deepEqual(minute(219), { writes: 1, sleeping: true, energy: 99.5 });
+  assert.deepEqual(see(p.render()), { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE });
+  // No rounded Need changes this minute, so only waking writes.
+  assert.deepEqual(minute(220), { writes: 1, sleeping: false, energy: 100 });
   assert.deepEqual(see(p.render()), { pose: POSE("idle"), at: 2, lift: 0, glide: GLIDE });
-  assert.deepEqual(watch(t, p, 1, 12_000), [{ pose: WALK("right"), at: 3, lift: 0, glide: RUN(1), ticks: 1 }]);
-  assert.deepEqual(host.writes, [KEY, KEY]);
+  assert.deepEqual(watch(t, p, 1, 220 * MIN), [{ pose: WALK("right"), at: 3, lift: 0, glide: RUN(1), ticks: 1 }]);
 });
 
-test("with no bed in the yard, Sleep stops a running Buddy at the nearest spot, and it sleeps there", (t) => {
+test("with no bed in the yard, a running Buddy that falls asleep stops at the nearest spot and sleeps there", (t) => {
   t.mock.method(Math, "random", () => 0.999999);
   const p = open(undefined, BEDLESS_YARD);
   t.mock.timers.setTime(T0 + 1000);
   p.tick(1000);
   assert.deepEqual(spot(p.render()), { pose: WALK("right"), at: 3 });
   t.mock.timers.setTime(T0 + 2600);
-  p.click("sleep");
+  host.store[KEY] = stored({ sleeping: true });
   assert.deepEqual(see(p.render()), { pose: POSE("sleep"), at: 2, lift: 0, glide: GLIDE });
   assert.deepEqual(watch(t, p, 5, 2600), []);
-  p.click("wake");
+  host.store[KEY] = stored();
   assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
 });
 
@@ -1343,35 +1352,28 @@ const sitOneSpotAway = (t) => {
   return p;
 };
 
-test("Feed or Sleep pressed between two ticks starts the trip's ticks at the press, so the Visit's Pose shows when the Buddy arrives, not at the old tick", (t) => {
+test("Feed pressed between two ticks starts the trip's ticks at the press, so the Visit's Pose shows when the Buddy arrives, not at the old tick", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  for (const [action, pose, up] of [["feed", POSE("eat"), 0], ["sleep", POSE("sleep"), 4]]) {
-    reset();
-    const p = sitOneSpotAway(t);
-    t.mock.timers.setTime(T0 + 4900);
-    p.click(action);
-    const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
-    assert.deepEqual(see(p.render()), walking, action);
-    assert.deepEqual(seeAt(t, p, 5000), walking, `${action}, at the old tick`);
-    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, action);
-    assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000], action);
-  }
+  const p = sitOneSpotAway(t);
+  t.mock.timers.setTime(T0 + 4900);
+  p.click("feed");
+  const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
+  assert.deepEqual(see(p.render()), walking);
+  assert.deepEqual(seeAt(t, p, 5000), walking, "at the old tick");
+  assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE });
+  assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
 });
 
 test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip under way still arrives a whole second after it began", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  for (const [trip, press, pose, up] of [
-    ["feed", "pet", POSE("eat"), 0],
-    ["feed", "feed", POSE("eat"), 0],
-    ["sleep", "clean", POSE("sleep"), 4],
-  ]) {
+  for (const press of ["pet", "feed", "clean"]) {
     reset();
     const p = sitOneSpotAway(t);
     t.mock.timers.setTime(T0 + 4900);
-    p.click(trip);
+    p.click("feed");
     t.mock.timers.setTime(T0 + 5400);
     p.click(press);
-    assert.deepEqual(seeAt(t, p, 5900), { pose, at: 2, lift: up, glide: GLIDE }, `${press} on the way`);
+    assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("eat"), at: 2, lift: 0, glide: GLIDE }, `${press} on the way`);
   }
 });
 
@@ -1395,24 +1397,15 @@ test("after a reload a sleeping Buddy goes onto its bed as soon as the yard is m
   }
 });
 
-test("on the bed's spot with Reduced motion on, a Buddy put to sleep lies on the bed at once, whichever copy took the Sleep", (t) => {
-  let randoms = [];
+test("on the bed's spot with Reduced motion on, a Buddy that falls asleep lies on the bed at once", (t) => {
+  const randoms = [NO_TRIP, 0.3];
   t.mock.method(Math, "random", () => (randoms.length ? randoms.shift() : NO_TRIP));
-  for (const [where, sleep] of [
-    ["pressed here", (p) => p.click("sleep")],
-    ["pressed in another copy", () => (host.store[KEY] = stored({ sleeping: true }, { reducedMotion: true }))],
-  ]) {
-    reset();
-    t.mock.timers.setTime(T0);
-    randoms = [NO_TRIP, 0.3];
-    const p = open(undefined, YARD);
-    watch(t, p, 3);
-    assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 }, where);
-    host.store[KEY] = stored({}, { reducedMotion: true });
-    sleep(p);
-    assert.deepEqual(see(p.render()), { pose: STILL("sleep"), at: 2, lift: 4, glide: null }, where);
-    assert.deepEqual(watch(t, p, 5, 3000), [], where);
-  }
+  const p = open(undefined, YARD);
+  watch(t, p, 3);
+  assert.deepEqual(spot(p.render()), { pose: POSE("idle"), at: 2 });
+  host.store[KEY] = stored({ sleeping: true }, { reducedMotion: true });
+  assert.deepEqual(see(p.render()), { pose: STILL("sleep"), at: 2, lift: 4, glide: null });
+  assert.deepEqual(watch(t, p, 5, 3000), []);
 });
 
 test("lying on its bed, the Buddy stays there while the window is inactive, settings is open or Reduced motion is on", (t) => {

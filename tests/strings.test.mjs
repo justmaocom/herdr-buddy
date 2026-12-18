@@ -23,8 +23,6 @@ const REJECTIONS = {
   tooTired: "Mochi is too tired",
   clean: "Mochi's litter box is already clean",
   cooldown: "Ready in 12s",
-  alreadyAwake: "Mochi is already awake",
-  alreadyAsleep: "Mochi is already asleep",
 };
 
 test("every Mood deriveMood can return has its GLOSSARY name", () => {
@@ -59,7 +57,7 @@ test("every Agent status has its line, keyed by the status Herdr reports", () =>
 
 test("every Need and care action has a label", () => {
   assert.deepEqual(strings.NEED_LABELS, { fullness: "Fullness", hydration: "Hydration", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" });
-  assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", water: "Water", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" });
+  assert.deepEqual(strings.ACTION_LABELS, { pet: "Pet", feed: "Feed", water: "Water", play: "Play", clean: "Clean" });
 });
 
 test("level-up and XP lines read as the spec writes them", () => {

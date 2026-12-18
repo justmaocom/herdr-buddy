@@ -6,7 +6,7 @@ export const SETTINGS_TITLE = "Settings";
 
 export const NEED_LABELS = { fullness: "Fullness", hydration: "Hydration", happiness: "Happiness", energy: "Energy", cleanliness: "Cleanliness" };
 
-export const ACTION_LABELS = { pet: "Pet", feed: "Feed", water: "Water", play: "Play", clean: "Clean", sleep: "Sleep", wake: "Wake" };
+export const ACTION_LABELS = { pet: "Pet", feed: "Feed", water: "Water", play: "Play", clean: "Clean" };
 
 export const MOOD_LABELS = {
   asleep: "Asleep",
@@ -46,8 +46,6 @@ export const REJECTIONS = {
   tooTired: (name) => `${name} is too tired`,
   clean: (name) => `${name}'s litter box is already clean`,
   cooldown: (_name, { secondsLeft }) => `Ready in ${secondsLeft}s`,
-  alreadyAwake: (name) => `${name} is already awake`,
-  alreadyAsleep: (name) => `${name} is already asleep`,
 };
 
 export const levelUpText = (level) => `Level ${level}!`;

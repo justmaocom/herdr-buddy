@@ -10,17 +10,35 @@ const dirtyMinutes = (cleanliness, rate, minutes) => {
   return Math.max(0, minutes - (cleanliness - LOW_NEED) / -rate);
 };
 
+const ratesOf = (buddy) => RATES_PER_MINUTE[buddy.sleeping ? "asleep" : "awake"];
+
+const drift = (buddy, minutes) => {
+  const rates = ratesOf(buddy);
+  const drag = { happiness: dirtyMinutes(buddy.cleanliness, rates.cleanliness, minutes) * DIRTY_HAPPINESS_PER_MINUTE };
+  const next = { ...buddy };
+  for (const n of NEEDS) next[n] = clamp(buddy[n] + minutes * rates[n] + (drag[n] ?? 0));
+  return next;
+};
+
+// Minutes until an awake Buddy's energy is down to LOW_NEED and it falls asleep, or a sleeping one's is up to NEED_MAX and it wakes.
+const toTurn = (buddy) => ((buddy.sleeping ? NEED_MAX : LOW_NEED) - buddy.energy) / ratesOf(buddy).energy;
+
 export function advanceTime(state, now) {
   const { buddy } = state;
   const elapsed = now - buddy.lastUpdatedAt;
   if (elapsed < 0) return { ...state, buddy: { ...buddy, lastUpdatedAt: now } };
   if (state.settings.freezeTime) return state;
   const minutes = Math.floor(Math.min(elapsed, AWAY_CAP_MS) / MINUTE_MS);
-  const rates = RATES_PER_MINUTE[buddy.sleeping ? "asleep" : "awake"];
-  const drag = { happiness: dirtyMinutes(buddy.cleanliness, rates.cleanliness, minutes) * DIRTY_HAPPINESS_PER_MINUTE };
-  const next = { ...buddy, lastUpdatedAt: elapsed > AWAY_CAP_MS ? now : buddy.lastUpdatedAt + minutes * MINUTE_MS };
-  for (const n of NEEDS) next[n] = clamp(buddy[n] + minutes * rates[n] + (drag[n] ?? 0));
-  return { ...state, buddy: next };
+  let next = { ...buddy, lastUpdatedAt: elapsed > AWAY_CAP_MS ? now : buddy.lastUpdatedAt + minutes * MINUTE_MS };
+  for (let left = minutes; ; ) {
+    const turn = Math.max(0, toTurn(next));
+    const step = Math.min(turn, left);
+    next = drift(next, step);
+    left -= step;
+    // A turn a float's hair past the last minute happens now too, so advancing again to the same now changes nothing.
+    if (step < turn && toTurn(next) > 0) return { ...state, buddy: next };
+    next = { ...next, sleeping: !next.sleeping };
+  }
 }
 
 export function needsChanged(a, b) {
@@ -29,7 +47,7 @@ export function needsChanged(a, b) {
 
 export function tick(state, now) {
   const next = advanceTime(state, now);
-  return needsChanged(state, next) || now < state.buddy.lastUpdatedAt ? next : null;
+  return needsChanged(state, next) || next.buddy.sleeping !== state.buddy.sleeping || now < state.buddy.lastUpdatedAt ? next : null;
 }
 
 export function setFreezeTime(state, on, now) {
@@ -48,12 +66,6 @@ export function applyAction(state, action, now) {
     reaction,
     leveledUp,
   });
-
-  if (action === "sleep" || action === "wake") {
-    const sleeping = action === "sleep";
-    if (buddy.sleeping === sleeping) return reject(sleeping ? "alreadyAsleep" : "alreadyAwake");
-    return accept({ ...buddy, sleeping }, null, false);
-  }
 
   const { cooldownMs, effect, xp, maxFullness = NEED_MAX, maxHydration = NEED_MAX, minEnergy = NEED_MIN, maxCleanliness = NEED_MAX, whileAsleep = false } = ACTIONS[action];
   if (buddy.sleeping && !whileAsleep) return reject("asleep");
