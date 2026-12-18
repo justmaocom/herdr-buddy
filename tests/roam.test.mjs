@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VISITS } from "../mods/herdr-buddy/lib/constants.js";
-import { ROAM_START, dropRoam, furnish, guideRoam, settleRoam, stepRoam } from "../mods/herdr-buddy/lib/roam.js";
+import { ROAM_START, dropRoam, furnish, guideRoam, sendRoam, settleRoam, stepRoam } from "../mods/herdr-buddy/lib/roam.js";
 
 // The given values in turn, then the last one forever.
 const script = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
@@ -11,7 +11,7 @@ const NO_TRIP = 0.5;
 // A repeatable stand-in for Math.random (Park–Miller), for long walks.
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-const seen = ({ kind, at, from, visit }) => ({ kind, at, from, ...(visit && { visit }) });
+const seen = ({ kind, at, from, visit, by }) => ({ kind, at, from, ...(visit && { visit }), ...(by && { by }) });
 
 // Ticks n times from the start. Each stretch is one returned object and the ticks it stayed the value.
 const walk = (cells, random, n, roam = ROAM_START) => {
@@ -139,26 +139,55 @@ test("with no spot to run to, it sits forever and the same object comes back", (
   assert.deepEqual(stretches, [{ kind: "sit", at: 0, from: 0, ticks: 47 }]);
 });
 
-test("settling a run sits at the spot nearest where it is drawn, between where it started and where it was going", () => {
+test("settling a run sits at the spot nearest where it is drawn, between where it started and where it was going, and by a thing at either end", () => {
   const right = { kind: "run", at: 4, from: 1, steps: 3 };
-  const left = { kind: "run", at: 1, from: 4, steps: 3, visit: "litter" };
-  for (const [run, ms, at] of [
+  // In 10 spots the litter box stands on spot 1 and the food bowl's spot is 4.
+  const left = { kind: "run", at: 1, from: 4, steps: 3, visit: "litter", by: "eat" };
+  const step = { kind: "run", at: 4, from: 4, steps: 0, visit: "eat" };
+  for (const [run, ms, at, by] of [
     [right, -800, 1], [right, 0, 1], [right, 499, 1], [right, 500, 2], [right, 1600, 3], [right, 2600, 4], [right, 60_000, 4],
-    [left, 0, 4], [left, 700, 3], [left, 1400, 3], [left, 3000, 1], [left, 9000, 1],
+    [left, 0, 4, "eat"], [left, 700, 3], [left, 1400, 3], [left, 3000, 1, "litter"], [left, 9000, 1, "litter"],
+    [step, 0, 4], [step, 499, 4], [step, 500, 4, "eat"],
   ]) {
-    assert.deepEqual(settleRoam(run, ms, 9), { kind: "sit", at, from: at, steps: 1 }, `${run.from}→${run.at} at ${ms} ms`);
+    assert.deepEqual(settleRoam(run, ms, 9), { kind: "sit", at, from: at, steps: 1, ...(by && { by }) }, `${run.from}→${run.at} at ${ms} ms`);
   }
 });
 
-test("settling a sit keeps it, settling a groom or a Visit sits on the same spot, and either carries on from there", () => {
+test("settling a sit keeps it, settling a groom sits on the same spot, a Visit by its thing, and either carries on from there", () => {
   const sat = { kind: "sit", at: 3, from: 3, steps: 2 };
   assert.equal(settleRoam(sat, 5000, 9), sat);
   const groomed = settleRoam({ kind: "groom", at: 6, from: 6, steps: 3 }, 2000, 9);
   assert.deepEqual(groomed, { kind: "sit", at: 6, from: 6, steps: 1 });
   assert.deepEqual(seen(stepRoam(groomed, 9, script(NO_TRIP, 0))), { kind: "run", at: 1, from: 6 });
-  assert.deepEqual(settleRoam({ kind: "visit", at: 8, from: 8, steps: 4, visit: "perch" }, 2000, 9), { kind: "sit", at: 8, from: 8, steps: 1 });
+  const perched = settleRoam({ kind: "visit", at: 9, from: 9, steps: 4, visit: "perch" }, 2000, 9);
+  assert.deepEqual(perched, { kind: "sit", at: 9, from: 9, steps: 1, by: "perch" });
+  assert.equal(settleRoam(perched, 0, 9), perched);
+  assert.deepEqual(seen(stepRoam(perched, 9, script(NO_TRIP, 0))), { kind: "run", at: 4, from: 9, by: "perch" });
+  // A wider yard moves the cat tree off spot 9, so the sit stays on its spot but no longer by the tree.
+  assert.deepEqual(settleRoam({ ...perched, at: 9 }, 0, 11), { kind: "sit", at: 9, from: 9, steps: 1 });
   const stopped = settleRoam({ kind: "run", at: 5, from: 0, steps: 5 }, 2200, 9);
   assert.deepEqual(seen(stepRoam(stopped, 9, script(0.999999))), { kind: "run", at: 7, from: 2 });
+});
+
+test("sent from the spot it stands on, it steps into a bowl or out of one, then is on the Visit; already there, or onto a bed beside it, it is on the Visit at once", () => {
+  // In 6 spots the bed and the food bowl's spot are both spot 2, and the water bowl's spot is 4.
+  const sit = (at, by) => ({ kind: "sit", at, from: at, steps: 1, ...(by && { by }) });
+  const step = (at, visit, by) => ({ kind: "run", at, from: at, visit, ...(by && { by }) });
+  const on = (at, visit) => ({ kind: "visit", at, from: at, visit });
+  for (const [why, from, visit, want] of [
+    ["into the food bowl", sit(2), "eat", step(2, "eat")],
+    ["into the water bowl", sit(4), "drink", step(4, "drink")],
+    ["off its bed into the food bowl", sit(2, "sleep"), "eat", step(2, "eat", "sleep")],
+    ["out of the food bowl onto its bed", sit(2, "eat"), "sleep", step(2, "sleep", "eat")],
+    ["already by the food bowl", sit(2, "eat"), "eat", on(2, "eat")],
+    ["onto the bed on its spot", sit(2), "sleep", on(2, "sleep")],
+    ["from afar, a run as before", sit(0), "eat", { kind: "run", at: 2, from: 0, visit: "eat" }],
+  ]) {
+    const next = sendRoam(from, visit, 0, 5);
+    assert.deepEqual(seen(next), want, why);
+    // A step takes one tick.
+    if (next.kind === "run" && next.at === next.from) assert.deepEqual(seen(stepRoam(next, 5, script(NO_TRIP))), on(next.at, visit), `${why}: then`);
+  }
 });
 
 test("a drop sits on its spot, or on the yard's nearest end, and runs on from there", () => {
@@ -196,7 +225,10 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
   const drinking = { kind: "visit", at: 4, from: 4, steps: 3, visit: "drink" };
   const toBed = { kind: "run", at: 2, from: 5, steps: 3, visit: "sleep" };
   const onBed = { kind: "visit", at: 2, from: 2, steps: Infinity, visit: "sleep" };
-  const sit = (at) => ({ kind: "sit", at, from: at });
+  const sit = (at, by) => ({ kind: "sit", at, from: at, ...(by && { by }) });
+  // What stepRoam makes once eating is done: a run setting out from the bowl.
+  const fromBowl = { kind: "run", at: 0, from: 2, steps: 2, by: "eat" };
+  const byBowl = { kind: "sit", at: 2, from: 2, steps: 1, by: "eat" };
   const roaming = { cells: 5, ms: 0, asleep: false, canMove: true, moodRoams: true };
   const asleep = { ...roaming, asleep: true, moodRoams: false };
   for (const [why, roam, facts, want, roams] of [
@@ -204,11 +236,15 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
     ["a Mood that does not roam stops a run where it is drawn", run, { ...roaming, ms: 1600, moodRoams: false }, sit(3), false],
     ["so does an inactive window, settings, Reduced motion or a tall panel", run, { ...roaming, ms: 1600, canMove: false }, sit(3), false],
     ["a trip goes on like a run", toTree, roaming, "same", true],
-    ["a Visit it made by itself stops like a run", perching, { ...roaming, moodRoams: false }, sit(5), false],
+    ["a Visit it made by itself stops where it is, by its thing", perching, { ...roaming, moodRoams: false }, sit(5, "perch"), false],
     ["going to its bowl goes on in any Mood", toBowl, { ...roaming, moodRoams: false }, "same", true],
     ["so does eating", eating, { ...roaming, moodRoams: false }, "same", true],
     ["going to drink goes on in any Mood too, since a person starts it", toWater, { ...roaming, moodRoams: false }, "same", true],
     ["so does drinking", drinking, { ...roaming, moodRoams: false }, "same", true],
+    ["done eating, a Mood that does not roam keeps it by the bowl", fromBowl, { ...roaming, moodRoams: false }, sit(2, "eat"), false],
+    ["it stays there while its Mood does not roam", byBowl, { ...roaming, moodRoams: false }, "same", false],
+    ["and roams on from there once it does", byBowl, roaming, "same", true],
+    ["a resize that moves the bowls leaves it on its spot, no longer by them", byBowl, { ...roaming, cells: 9 }, sit(2), true],
     ["but neither once it may not move", toBowl, { ...roaming, ms: 1000, canMove: false }, sit(1), false],
     ["asleep, it stops where it is drawn and starts for the bed", run, { ...asleep, ms: 2000 }, { kind: "run", at: 2, from: 3, visit: "sleep" }, true],
     ["already at the bed's spot, it lies down there at once", sit(2), asleep, { kind: "visit", at: 2, from: 2, visit: "sleep" }, false],
@@ -217,7 +253,7 @@ test("each render decides once: go on, hold on the bed, start for the bed, or se
     ["but stops where it is drawn once it may not move", toBed, { ...asleep, ms: 1000, canMove: false }, sit(4), false],
     ["lying on its bed, it stays there while it may not move", onBed, { ...asleep, canMove: false }, "same", false],
     ["with no bed in the yard it sleeps where it stops", run, { ...asleep, cells: 3, ms: 1000 }, sit(2), false],
-    ["woken on its bed, it sits there and roams on", onBed, roaming, sit(2), true],
+    ["woken on its bed, it sits there and roams on", onBed, roaming, sit(2, "sleep"), true],
     ["woken on its way to bed, it stops where it is drawn", toBed, { ...roaming, ms: 1000, moodRoams: false }, sit(4), false],
     ["after a reload, a sleeping Buddy is on its bed at once, even while it may not move", ROAM_START, { ...asleep, canMove: false }, { kind: "visit", at: 2, from: 2, visit: "sleep" }, false],
     ["an awake one starts on spot 0", ROAM_START, roaming, sit(0), true],

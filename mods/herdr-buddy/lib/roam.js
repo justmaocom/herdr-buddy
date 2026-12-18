@@ -2,11 +2,12 @@ import { CARE_VISITS, GROOM_CHANCE, GROOM_TICKS, LONGEST_RUN, LONGEST_SIT, ROAM_
 
 // Where the Buddy is in the yard, in spots from the left edge, and what it does there.
 //   at: the spot it is at, or is running to.   from: the spot a run started at.   steps: ticks left of this kind.
+//   visit: the Visit it is on, or running to.   by: the Visit whose place a sit stays at, or a run set out from.
 // The yard's spots are 0..cells, and a run takes one tick per spot.
 
-const sit = (at, steps = 1) => ({ kind: "sit", at, from: at, steps });
+const sit = (at, steps = 1, by) => ({ kind: "sit", at, from: at, steps, ...(by && { by }) });
 const groom = (at) => ({ kind: "groom", at, from: at, steps: GROOM_TICKS });
-const run = (from, to) => ({ kind: "run", at: to, from, steps: Math.abs(to - from) });
+const run = (from, to, by) => ({ kind: "run", at: to, from, steps: Math.abs(to - from), ...(by && { by }) });
 const visiting = (at, visit) => ({ kind: "visit", at, from: at, steps: VISITS[visit].ticks, visit });
 
 export const ROAM_START = Object.freeze(sit(0));
@@ -39,7 +40,7 @@ export const spotOf = (visit, cells) => {
   return placed && at >= 0 && at <= cells ? at : null;
 };
 
-const goTo = (from, visit, to) => (from === to ? visiting(to, visit) : { ...run(from, to), visit });
+const goTo = (from, visit, to, by) => (from === to ? visiting(to, visit) : { ...run(from, to, by), visit });
 
 // The countdown changes nothing a person sees, so it runs in place and the same object comes back:
 // the caller re-renders only for a new one.
@@ -51,36 +52,48 @@ export function stepRoam(roam, cells, random) {
     return roam;
   }
   if (kind === "run") {
-    if (visit) return goTo(at, visit, at);
+    if (visit) return visiting(at, visit);
     return random() < GROOM_CHANCE ? groom(at) : sit(at, SHORTEST_SIT + Math.floor(random() * (LONGEST_SIT - SHORTEST_SIT + 1)));
   }
   if (cells === 0) return kind === "sit" ? roam : sit(at);
+  const by = kind === "visit" ? visit : roam.by;
   const trips = OWN_VISITS.filter((v) => ![null, at].includes(spotOf(v, cells)));
   if (random() < VISIT_CHANCE && trips.length) {
     const trip = trips[Math.floor(random() * trips.length)];
-    return goTo(at, trip, spotOf(trip, cells));
+    return goTo(at, trip, spotOf(trip, cells), by);
   }
   // Every other spot in reach is as likely.
   const low = Math.max(0, at - LONGEST_RUN);
   const pick = low + Math.floor(random() * (Math.min(cells, at + LONGEST_RUN) - low));
   const to = pick < at ? pick : pick + 1;
-  return run(at, to);
+  return run(at, to, by);
 }
 
 // A run stopped `ms` after it began sits at the spot nearest where it is drawn; nothing sits outside the yard.
+// Stopped beside a Visit's thing, on the Visit, at either end of a run or where it sat, it stays beside it unless a resize moved the thing.
 export function settleRoam(roam, ms, cells) {
   const way = roam.at - roam.from;
-  const gone = Math.min(Math.max(Math.round(ms / ROAM_TICK_MS), 0), Math.abs(way));
+  const ticks = Math.round(ms / ROAM_TICK_MS);
+  const gone = Math.min(Math.max(ticks, 0), Math.abs(way));
   const at = Math.min(roam.from + Math.sign(way) * gone, cells);
-  return roam.kind === "sit" && at === roam.at ? roam : sit(at);
+  // A step on one spot still takes a tick.
+  const arrived = roam.kind !== "run" || ticks >= Math.max(1, Math.abs(way));
+  const near = roam.kind === "sit" ? roam.by : arrived ? roam.visit : gone === 0 ? roam.by : undefined;
+  const by = near && spotOf(near, cells) === at ? near : undefined;
+  return roam.kind === "sit" && at === roam.at && by === roam.by ? roam : sit(at, 1, by);
 }
 
 export const dropRoam = (at, cells) => sit(Math.min(Math.max(at, 0), cells));
 
+const reaches = (visit) => visit !== undefined && VISITS[visit].spotOffset !== 0;
+
 export function sendRoam(roam, visit, ms, cells) {
   const stop = settleRoam(roam, ms, cells);
   const to = spotOf(visit, cells);
-  return to === null ? stop : goTo(stop.at, visit, to);
+  if (to === null) return stop;
+  // Into a bowl or out of one is a step even on the same spot; onto a bed beside it is not.
+  if (stop.at === to && stop.by !== visit && (reaches(visit) || reaches(stop.by))) return { ...run(to, to, stop.by), visit };
+  return goTo(stop.at, visit, to, stop.by);
 }
 
 const placeAfterReload = (roam, asleep, bed) => {
@@ -92,7 +105,8 @@ export function guideRoam(roam, { cells, ms, asleep, canMove, moodRoams }) {
   const bed = spotOf("sleep", cells);
   roam = placeAfterReload(roam, asleep, bed);
   const { kind, visit } = roam;
-  const fitsYard = roam.at <= cells && (!visit || spotOf(visit, cells) === roam.at);
+  const place = kind === "sit" ? roam.by : visit;
+  const fitsYard = roam.at <= cells && (!place || spotOf(place, cells) === roam.at);
   const goesOn = asleep ? visit === "sleep" : visit !== "sleep" && (moodRoams || startedByPerson(visit));
   if (fitsYard && asleep && kind === "visit" && visit === "sleep") return { roam, roams: false };
   if (fitsYard && canMove && goesOn) return { roam, roams: true };
