@@ -342,8 +342,8 @@ export default class Buddy extends View {
     const { kind, at, from, visit } = this.roam;
     const drawn = held ? "held" : kind === "run" ? `walk-${at > from ? "right" : "left"}` : kind === "groom" ? "groom" : kind === "visit" ? VISITS[visit].pose : pose;
     const lift = wide && !held && kind === "visit" ? (VISITS[visit].liftArtPx * side) / POSE_GRID : 0;
-    // In the yard the Buddy is drawn at about 3/4 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
-    const body = wide ? Math.max(1, Math.round((side * 3) / 4 / POSE_GRID)) * POSE_GRID : side;
+    // In the yard the Buddy is drawn at about 2/3 of the room's scale, still a multiple of 32 px, so it is cat-sized beside the furniture.
+    const body = wide ? Math.max(1, Math.round((side * 2) / 3 / POSE_GRID)) * POSE_GRID : side;
     const room = furnish(this.cells);
     // It stands on its spot's floor, centered, or reaching past the spot's edge to the thing a Visit beside it is for.
     // On a Visit it also moves as far off its spot's middle as that thing stands, so it lines up with the thing's art.

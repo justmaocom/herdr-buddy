@@ -384,11 +384,11 @@ const PANEL = [
   "No coding agents here",
 ];
 
-test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 128 px Pose in a yard as tall as the strip", () => {
+test("docked as a strip, before any size report too, the panel is one row with no title, ⚙ last and a 96 px Pose in a yard as tall as the strip", () => {
   for (const size of [undefined, { width: 1200, height: 160 }]) {
     const tree = open(size).render();
     assert.deepEqual(texts(tree), [...PANEL, "⚙"]);
-    assert.equal(arg(poseImage(tree), "size"), 128);
+    assert.equal(arg(poseImage(tree), "size"), 96);
     assert.equal(arg(byId(tree, "yard"), "h"), 160);
     assert.ok(nodes(byId(tree, "yard")).includes(byId(tree, "pose")));
   }
@@ -481,14 +481,14 @@ test("the room's wall and floor are the theme's surface tinted warm: dark in a d
   }
 });
 
-test("the side is the largest multiple of 32 px in the strip's height or inside a tall panel's padding, never under 32; a tall panel draws the Pose at the side, and the yard, as tall as the strip, draws it at the multiple of 32 nearest 3/4 of the side", () => {
+test("the side is the largest multiple of 32 px in the strip's height or inside a tall panel's padding, never under 32; a tall panel draws the Pose at the side, and the yard, as tall as the strip, draws it at the multiple of 32 nearest 2/3 of the side", () => {
   for (const [width, height, zoom, side, pose, wide] of [
-    [2560, 200, 1, 192, 160, true],
-    [2560, 183, 1, 160, 128, true],
+    [2560, 200, 1, 192, 128, true],
+    [2560, 183, 1, 160, 96, true],
     [1200, 100, 1, 96, 64, true],
     [1200, 128, 1, 128, 96, true],
     [800, 40, 1, 32, 32, true],
-    [2400, 320, 2, 160, 128, true],
+    [2400, 320, 2, 160, 96, true],
     [360, 900, 1, 320, 320, false],
     [200, 800, 1, 160, 160, false],
     [300, 300, 1, 256, 256, false],
@@ -1014,10 +1014,13 @@ const WALK = (way) => POSE(`walk-${way}`);
 const GLIDE = ["left", { duration: 200, easing: "linear" }];
 const RUN = (spots) => ["left", { duration: spots * 1000, easing: "linear" }];
 
-// What a person sees of the Buddy: its file, and the spot under its middle along the yard (null with no yard). Eating or drinking, it reaches past its spot's edge.
+// What a person sees of the Buddy: its file, and the spot under its middle along the yard (null with no yard).
+// Eating or drinking, it reaches so far past its spot's edge that its middle is over the bowl, so count from half a spot back.
 const spot = (tree) => {
   const left = arg(byId(tree, "pose"), "left");
-  return { pose: poseImage(tree).arg, at: left === undefined ? null : Math.floor((left + 64) / SIDE) };
+  const pose = poseImage(tree).arg;
+  const reach = pose === POSE("eat") ? SIDE / 2 : pose === POSE("drink") ? -SIDE / 2 : 0;
+  return { pose, at: left === undefined ? null : Math.floor((left + 48 - reach) / SIDE) };
 };
 const glide = (tree) => byId(tree, "pose").calls.find(([m]) => m === "transition")?.slice(1) ?? null;
 const lift = (tree) => {
@@ -1256,22 +1259,22 @@ test("Feed or Water sends the Buddy to its bowl's spot, left or right of the bow
   }
 });
 
-test("in the yard the 128 px Buddy stands on its spot's floor: centered, or reaching 10 room art pixels past its spot's edge, over the bowl it eats or drinks from, and on a Visit as far off its spot's middle as its thing", (t) => {
+test("in the yard the 96 px Buddy stands on its spot's floor: centered, or reaching 10 room art pixels past its spot's edge, over the bowl it eats or drinks from, and on a Visit as far off its spot's middle as its thing", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const place = (tree) => ({ top: arg(byId(tree, "pose"), "top"), left: arg(byId(tree, "pose"), "left") });
   // The window over the bowls stands 1 room art pixel (5 px) right of its spot's middle, the bed 2 (10 px) left.
-  for (const [action, at, inset] of [["feed", 2, 32 + 50 + 5], ["water", 4, -50 + 5], ["sleep", 2, 16 - 10]]) {
+  for (const [action, at, inset] of [["feed", 2, 64 + 50 + 5], ["water", 4, -50 + 5], ["sleep", 2, 32 - 10]]) {
     reset();
     t.mock.timers.setTime(T0);
     host.store[KEY] = stored({ happiness: 10 });
     const p = open(undefined, YARD);
-    assert.deepEqual(place(p.render()), { top: 32, left: 16 }, `${action}: sitting on spot 0`);
+    assert.deepEqual(place(p.render()), { top: 64, left: 32 }, `${action}: sitting on spot 0`);
     p.click(action);
     p.render();
     // Sleep shows no message to clear.
     p.tasks[0]?.fn(makeCx());
     watch(t, p, at);
-    assert.deepEqual(place(p.render()), { top: 32, left: at * SIDE + inset }, action);
+    assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, action);
   }
 });
 
@@ -1469,12 +1472,12 @@ test("dragging the Buddy over 4 px picks it up by the scruff: it hangs at the ya
   t.mock.method(Math, "random", () => 0.5);
   const p = open(undefined, YARD);
   host.writes = [];
-  assert.deepEqual(hold(p.render()), { pose: POSE("idle"), top: 32, left: 16, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] });
+  assert.deepEqual(hold(p.render()), { pose: POSE("idle"), top: 64, left: 32, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] });
   assert.equal(p.press(64, 80).notified, 0);
   assert.equal(p.move(69, 80).notified, 1, "5 px from the press");
-  assert.deepEqual(hold(p.render()), { ...HELD, left: 5 });
+  assert.deepEqual(hold(p.render()), { ...HELD, left: 21 });
   assert.ok(existsSync(new URL(`../${POSE("held")}`, import.meta.url)));
-  for (const [x, left] of [[300, 236], [700, 636], [900, YARD - 128], [2000, YARD - 128], [48, 0], [-200, 0]]) {
+  for (const [x, left] of [[300, 252], [700, 652], [920, YARD - 96], [2000, YARD - 96], [48, 0], [-200, 0]]) {
     p.move(x, 20);
     assert.deepEqual(hold(p.render()), { ...HELD, left }, `pointer at ${x} px`);
   }
@@ -1499,7 +1502,7 @@ test("let go, a held Buddy drops onto the spot nearest where it hangs, inside th
     t.mock.timers.setTime(T0 + 400);
     assert.equal(p.release(x, 20).notified, 1, `let go at ${x} px`);
     const tree = p.render();
-    assert.deepEqual(hold(tree), { pose: POSE("idle"), top: 32, left: at * SIDE + 16, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] }, `let go at ${x} px`);
+    assert.deepEqual(hold(tree), { pose: POSE("idle"), top: 64, left: at * SIDE + 32, lift: 0, cursor: "cursor_grab", motion: [GLIDE, FALL] }, `let go at ${x} px`);
     assert.deepEqual(stage(tree).lines, ["Mochi", "Content", "Lv 1 · 0 XP"], `let go at ${x} px`);
     assert.deepEqual([host.writes, p.tasks], [[], []], `let go at ${x} px`);
     if (at !== 2) continue;
@@ -1541,10 +1544,10 @@ test("with Reduced motion on, the Buddy is still picked up and dropped, as the h
   const p = open(undefined, YARD);
   p.press(64, 80);
   p.move(400, 20);
-  assert.deepEqual(hold(p.render()), { ...HELD, pose: STILL("held"), left: 336, motion: [] });
+  assert.deepEqual(hold(p.render()), { ...HELD, pose: STILL("held"), left: 352, motion: [] });
   assert.ok(existsSync(new URL(`../${STILL("held")}`, import.meta.url)));
   p.release(400, 20);
-  assert.deepEqual(hold(p.render()), { pose: STILL("idle"), top: 32, left: 2 * SIDE + 16, lift: 0, cursor: "cursor_grab", motion: [] });
+  assert.deepEqual(hold(p.render()), { pose: STILL("idle"), top: 64, left: 2 * SIDE + 32, lift: 0, cursor: "cursor_grab", motion: [] });
 });
 
 test("at zoom 2 the 4 px and the Buddy's place are read in logical px", () => {
@@ -1554,7 +1557,7 @@ test("at zoom 2 the 4 px and the Buddy's place are read in logical px", () => {
   assert.equal(p.move(68, 80).notified, 0, "4 logical px, 8 window px");
   assert.equal(p.move(69, 80).notified, 1);
   p.move(400, 20);
-  assert.equal(hold(p.render()).left, 336);
+  assert.equal(hold(p.render()).left, 352);
   p.release(400, 20);
   assert.equal(spot(p.render()).at, 2);
 });
