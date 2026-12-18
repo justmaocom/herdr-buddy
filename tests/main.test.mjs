@@ -1279,7 +1279,8 @@ test("in the yard the 96 px Buddy stands on its spot's floor: centered, or reach
     const p = open(undefined, YARD);
     assert.deepEqual(place(p.render()), { top: 64, left: 32 }, `${why}: sitting on spot 0`);
     send(p);
-    p.render();
+    // It walks all the way there, so arriving changes its Pose and not where it stands: no slide into the bowl or onto the bed.
+    assert.deepEqual(place(p.render()), { top: 64, left: at * SIDE + inset }, `${why}: walking there`);
     // Falling asleep shows no message to clear.
     p.tasks[0]?.fn(makeCx());
     watch(t, p, at);
