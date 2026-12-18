@@ -59,9 +59,9 @@ Steps:
 
 The table is not yet measured in the strip.
 
-`agent-asleep` and `agent-sync` need clicks. Report each one as not verified, with the reason "no click driver (no Accessibility grant)". `tests/main.test.mjs` covers both against a fake host. If the person helps, keep `buddy-verify` out of it and use the space they are in:
+`agent-sync` needs clicks. `agent-asleep` needs a sleeping Buddy, and no command makes one: the Buddy falls asleep by itself only when its Energy reaches 20. Report each one as not verified, with the reason "no click driver (no Accessibility grant)" or "the Buddy is awake". `tests/main.test.mjs` covers both against a fake host. If the person helps, keep `buddy-verify` out of it and use the space they are in:
 
-- **Asleep.** The person clicks `Sleep`. The line still shows, the Mood reads `Asleep`, and the Badge is Zz. The person clicks `Wake`.
+- **Asleep.** Only while `key` shows `sleeping: true`. The line still shows, the Mood reads `Asleep`, and the Badge is Zz.
 - **Agent sync.** The person clicks ⚙, then the button next to `Agent sync` so that it reads `Off`, then `Done`. The panel has no line under the buttons. The Mood shows no Curious, Celebrating or Busy, even when the space has an agent at work. `key` shows `agentSync: false`. The person sets it back to `On` the same way, and the line and the agent Mood come back.
 
 Neither step is measured yet in the strip.

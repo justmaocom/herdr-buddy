@@ -12,6 +12,10 @@ _Avoid_: pet (as a noun), cat, companion, agent
 Fullness, Hydration, Happiness, Energy and Cleanliness: the five 0–100 values that drift with time and that care restores. Hydration is how much water the Buddy has had, so higher is better. Cleanliness is how clean the Buddy's litter box is.
 _Avoid_: stats, attributes
 
+**Sleep**:
+What the Buddy does by itself when its Energy is down to 20: it falls asleep, Energy comes back, and it wakes when Energy is back up to 100. No care action puts it to sleep or wakes it.
+_Avoid_: rest
+
 **XP**:
 The ever-growing count of rewarded care; it never goes down.
 _Avoid_: points, score
@@ -23,11 +27,11 @@ _Avoid_: rank, stage
 ## Care
 
 **Care action**:
-One of Pet, Feed, Water, Play, Clean, Sleep or Wake, done by a person for the Buddy.
+One of Pet, Feed, Water, Play or Clean, done by a person for the Buddy.
 _Avoid_: command, interaction
 
 **Pet**:
-The care action of stroking the Buddy; clicking the Buddy, a press let go without dragging it, does the same.
+The care action of stroking the Buddy, done by clicking the Buddy itself. In the yard, a press let go without dragging is a click.
 _Avoid_: pat, cuddle
 
 **Water**:
@@ -37,10 +41,6 @@ _Avoid_: drink (that is the Visit it starts), hydrate
 **Clean**:
 The care action of cleaning the Buddy's litter box, which restores Cleanliness. It works while the Buddy sleeps, since the person does it.
 _Avoid_: scoop, wash, bathe
-
-**Sleep**:
-The care action that puts the Buddy to bed; it stays asleep until Wake.
-_Avoid_: rest
 
 **Cooldown**:
 The wait after an accepted Pet, Feed, Water or Play before that same action is accepted again.
@@ -56,7 +56,7 @@ A stretch when Herdr is closed or its window isn't visible; only its first 8 hou
 _Avoid_: offline, idle
 
 **Freeze time**:
-The setting that stops time from changing the Needs at all, including Energy recovered by sleeping.
+The setting that stops time from changing the Needs at all, including Energy recovered by sleeping. While it is on, the Buddy neither falls asleep nor wakes.
 _Avoid_: pause decay
 
 ## Showing
