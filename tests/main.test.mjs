@@ -1374,6 +1374,19 @@ test("Feed pressed between two ticks starts the trip's ticks at the press, so th
   assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
 });
 
+test("a Buddy that falls asleep between two ticks counts its run to bed from then, so it lies down on the bed, not short of it at the old tick", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const p = sitOneSpotAway(t);
+  host.store[KEY] = stored({ energy: 30 });
+  t.mock.timers.setTime(T0 + 4900);
+  p.click("play");
+  const walking = { pose: WALK("left"), at: 2, lift: 0, glide: RUN(1) };
+  assert.deepEqual(see(p.render()), walking);
+  assert.deepEqual(seeAt(t, p, 5000), walking, "at the old tick");
+  assert.deepEqual(seeAt(t, p, 5900), { pose: POSE("sleep"), at: 2, lift: 4, glide: GLIDE });
+  assert.deepEqual(live(p.timers).map(({ ms }) => ms), [MIN, 1000]);
+});
+
 test("a press that sends the Buddy nowhere leaves the roam tick alone, so a trip under way still arrives a whole second after it began", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   for (const press of ["pet", "feed", "clean"]) {

@@ -267,7 +267,7 @@ export default class Buddy extends View {
     this.show("settings", cx);
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const now = Date.now();
     const shown = advanceTime(load(now), now);
@@ -295,7 +295,10 @@ export default class Buddy extends View {
     });
     const held = wide && this.grab?.kind === "held";
     this.roams = next.roams && !held;
+    // A run render starts, such as the one to bed, counts its ticks from now so it ends as its tween does.
+    const startsRun = next.roam !== this.roam && next.roam.kind === "run";
     this.steer(next.roam);
+    if (startsRun) this.restartRoamTick(cx);
     const blocks = inSettings ? this.settingsBody(t, shown, wide) : this.panelBody(t, shown, wide, side, held, agentStatus, look);
     return v_flex()
       .id("root")
